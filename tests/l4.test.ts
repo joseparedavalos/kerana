@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GAMEPLAY } from '../src/config/gameplay';
 import { MoverMotor, moverTiming, type MoverSpec } from '../src/entities/MoverMotor';
+import { switchLinks } from '../src/entities/SwitchMotor';
 import { findTraps, TrapCell, trapGridFromMap, trapReach, type TrapReach } from '../src/systems/trapLogic';
 
 // l4 · Capiatá (S27): la galería de las tejas (zona de ritmo), el potrero de la vaca guasu (lugar secreto) y la regla de
@@ -198,10 +199,16 @@ describe('rejas que se cierran solas: nadie queda encerrado (S27)', () => {
     const out: string[] = [];
     for (const gate of objs.filter((o) => o.type === 'Gate')) {
       // S32: un farol con `target` también es un disparador (su punto está en el centro del tile y al pie).
-      const sw = objs
-        .filter((o) => (o.type === 'Switch' || o.type === 'Lantern') && String(o.props.target) === String(gate.props.id))
-        .map((o) => (o.type === 'Lantern' ? { ...o, x: o.x - T / 2, y: o.y - T } : o));
-      if (!sw.some((s) => Number(s.props.ms ?? 0) > 0)) continue;
+      // S125: una piedra puede abrir dos rejas, cada una con su tiempo (`target`/`ms` y `target2`/`ms2`).
+      const id = String(gate.props.id);
+      const sw = objs.flatMap((o) => {
+        if (o.type === 'Lantern') return String(o.props.target) === id ? [{ x: o.x - T / 2, y: o.y - T, ms: Number(o.props.ms ?? 0) }] : [];
+        if (o.type !== 'Switch') return [];
+        return switchLinks((k) => o.props[k])
+          .filter((l) => l.targetId === id)
+          .map((l) => ({ x: o.x, y: o.y, ms: l.timerMs }));
+      });
+      if (!sw.some((s) => s.ms > 0)) continue;
       const closed = { ...grid, cells: grid.cells.slice() };
       for (let y = gate.y / T; y < (gate.y + gate.height) / T; y++) closed.cells[y * map.width + gate.x / T] = TrapCell.Solid;
       const r = findTraps(closed, reach);

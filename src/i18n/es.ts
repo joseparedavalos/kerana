@@ -33,7 +33,6 @@ export const es = {
   'hint.test.move': 'Movete con {left} y {right}. Saltá con {jump}: mantenelo para llegar más alto.',
   'hint.l1.move': '{left} {right}',
   'hint.l1.jump': '{jump}',
-  'hint.l1.attack': '{attack}: cortar',
   'hint.l1.high_jump': 'Mantené {jump}',
   'hint.l1.luz_arasy': 'El tereré purifica',
   'hint.l1.switch': '{attack}: abrir',
