@@ -407,12 +407,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 };
 
-/** El payesero fuerte (S124): el mismo de l1 y l2 con la carga y la espera de GAMEPLAY.payesero.strong. */
+/** El payesero fuerte (S124): el mismo de l1 y l2 con la carga, la espera y el pool de GAMEPLAY.payesero.strong. */
 export const PAYESERO_STRONG: EnemyDef = {
   ...ENEMIES.payesero,
   strong: true,
   telegraphMs: GAMEPLAY.payesero.strong.chargeMs,
   cooldownMs: GAMEPLAY.payesero.strong.cooldownMs,
+  projectilePool: GAMEPLAY.payesero.strong.paye.pool,
 };
 
 /** La definición de un enemigo en un nivel: en los de `strongPayesero` (l7 e Yvága), el payesero es el fuerte. */

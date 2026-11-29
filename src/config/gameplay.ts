@@ -2216,6 +2216,11 @@ export const GAMEPLAY = {
          */
         tint: 0x7810d2,
         fallbackColor: 0xb026ff,
+        /**
+         * Cuántos puede tener en el aire (el común, 2). Lanza cada 2,1 s y el payé vive 5: con 2, el tercero saldría
+         * vacío mientras los dos primeros siguen volando.
+         */
+        pool: 3,
       },
       /** El aura (como `aura` de arriba): más fuerte y con un latido más rápido al cargar; en reposo también late. */
       aura: {

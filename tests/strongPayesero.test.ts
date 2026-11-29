@@ -75,13 +75,22 @@ describe('qué payesero pone cada nivel', () => {
     expect(payeseros('yvaga')).toHaveLength(3);
   });
 
-  it('el fuerte es el mismo enemigo: mismo id, dibujo, cuerpo, alcance y pool', () => {
-    const { strong, telegraphMs, cooldownMs, ...rest } = PAYESERO_STRONG;
-    const { telegraphMs: t0, cooldownMs: c0, ...base } = ENEMIES.payesero;
+  it('el fuerte es el mismo enemigo: mismo id, dibujo, cuerpo y alcance', () => {
+    const { strong, telegraphMs, cooldownMs, projectilePool, ...rest } = PAYESERO_STRONG;
+    const { telegraphMs: t0, cooldownMs: c0, projectilePool: p0, ...base } = ENEMIES.payesero;
     expect(strong).toBe(true);
     expect(rest).toEqual(base);
     expect([telegraphMs, cooldownMs, t0, c0]).toEqual([500, 1600, 900, 2400]);
+    expect([projectilePool, p0]).toEqual([3, 2]);
     expect(PAYESERO_STRONG.id).toBe('payesero');
+  });
+
+  it('nunca lanza vacío: el pool alcanza para los payé que siguen en el aire al lanzar otro', () => {
+    for (const def of [ENEMIES.payesero, PAYESERO_STRONG]) {
+      const s = casterStats(def);
+      const inAir = Math.ceil(P.paye.lifeMs / (s.chargeMs + s.cooldownMs));
+      expect(def.projectilePool!, def.strong ? 'fuerte' : 'común').toBeGreaterThanOrEqual(inAir);
+    }
   });
 
   it('a los otros enemigos de l7 e Yvága no los toca la opción', () => {
