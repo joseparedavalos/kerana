@@ -425,7 +425,8 @@ export class LevelBackdrop {
     art: { left: number; top: number; scale: number };
   } {
     return {
-      images: this.images.length,
+      // S122: las dos imágenes de fondo (los recortes de la cueva por rect y por boca son copias de la misma).
+      images: [this.far, this.cave].filter((img) => img !== undefined).length,
       far: this.far?.visible ?? false,
       cave: this.caveVisible,
       edges: this.edges.filter((e) => e.visible).length,
