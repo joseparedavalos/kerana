@@ -2195,6 +2195,73 @@ export const GAMEPLAY = {
       fadeDelayMs: 600,
       fadeMs: 1400,
     },
+    /**
+     * El payesero fuerte (S124): los de l7 y Yvága (`strongPayesero` en `levels.ts`; los de l1 y l2 son los de arriba).
+     * Mismo lugar, mismo dibujo, misma vida y el mismo tope (3 tajos, S123). Carga y lanza más rápido, su payé es más
+     * grande, de un violeta más intenso, y quita 2. Se lo reconoce antes de que ataque: su mbaraka brilla y late.
+     */
+    strong: {
+      /** Carga del hechizo (ms; el común, `chargeMs`). */
+      chargeMs: 500,
+      /** Espera después de lanzar (ms; el común, `cooldownMs`). */
+      cooldownMs: 1600,
+      /** Corazones que quita su payé (el del común, `damage.enemyContact`). */
+      damage: 2,
+      paye: {
+        /** Cuántas veces más grande que el común: el dibujo y el radio que lastima (`paye.hitRadius`). */
+        scale: 1.6,
+        /**
+         * Violeta del tinte en modo pantalla: aclara lo oscuro del cometa hacia un violeta vivo y deja el núcleo blanco.
+         * Sin el PNG, el color del círculo de respaldo.
+         */
+        tint: 0x7810d2,
+        fallbackColor: 0xb026ff,
+        /**
+         * Cuántos puede tener en el aire (el común, 2). Lanza cada 2,1 s y el payé vive 5: con 2, el tercero saldría
+         * vacío mientras los dos primeros siguen volando.
+         */
+        pool: 3,
+      },
+      /** El aura (como `aura` de arriba): más fuerte y con un latido más rápido al cargar; en reposo también late. */
+      aura: {
+        idleStrength: 3,
+        chargeStrength: 7,
+        chargePulseHz: 10,
+        chargePulse: 0.25,
+        /** Latido en reposo (Hz) y cuánto oscila (fracción): el común no late quieto. */
+        idlePulseHz: 3,
+        idlePulse: 0.3,
+      },
+      /**
+       * El brillo del mbaraka (por código, aditivo sobre la calabaza): el aviso de que es el fuerte. En reposo late
+       * despacio; al cargar crece y late rápido. Los comunes no lo tienen.
+       */
+      mbaraka: {
+        color: 0xc77dff,
+        /** Lado del brillo (px) en reposo y al final de la carga. */
+        size: [16, 34] as const,
+        /** Opacidad en reposo y al final de la carga. */
+        alpha: [0.55, 0.95] as const,
+        /** Latido (Hz) en reposo y cargando, y cuánto oscila (fracción del tamaño y la opacidad). */
+        pulseHz: [3, 10] as const,
+        pulse: 0.3,
+        /**
+         * Centro de la calabaza (o de la esfera que levanta) en cada cuadro de la hoja, en px del cuadro de 108 × 142
+         * mirando a la izquierda, medido en el sprite: 0 a 4, la carga; 10 a 19, el reposo. En el lanzamiento (6 a 9) el
+         * mbaraka no se ve: el brillo se apaga.
+         */
+        frames: [
+          [22, 43.5], [41, 10.5], [43, 18.5], [41.5, 18], [36.5, 16.5],
+          null, null, null, null, null,
+          [21.5, 44], [18.5, 51], [17, 52.5], [16.5, 52.5], [18, 48.5],
+          [20, 48], [22, 50.5], [22, 46.5], [18.5, 52], [19, 51.5],
+        ] as readonly (readonly [number, number] | null)[],
+        /** El cuadro de la hoja (px de textura): los pies van abajo al centro. */
+        frame: [108, 142] as const,
+        /** Cuánto tarda en apagarse al lanzar o al purificarse (ms). */
+        fadeMs: 200,
+      },
+    },
   },
 
   /**
@@ -2247,8 +2314,11 @@ export const GAMEPLAY = {
     maxHitDamage: 1,
     /** Ojos cerrados (ms): la hoja `idle`, el tiempo para pasar. */
     restMs: 2000,
-    /** Abre los ojos (ms), el aviso: cuadros 0 a 3 de `attack`. Con Kerana a la vista, fija la mira (S117). */
-    telegraphMs: 800,
+    /**
+     * Abre los ojos (ms), el aviso: cuadros 0 a 3 de `attack`. Con Kerana a la vista, fija la mira (S117). S124: de 800
+     * a 500, dispara antes; el resto del ciclo no cambió (abiertos, 1,7 s).
+     */
+    telegraphMs: 500,
     /** El rayo (ms; hasta S116, la dentellada): cuadros 4 y 5, las fauces abiertas. Lastima una vez por ciclo. */
     activeMs: 500,
     /** Cierra los ojos (ms): los cuadros del aviso al revés (3 a 0). Ya no lastima. */
@@ -2263,18 +2333,24 @@ export const GAMEPLAY = {
      * línea, que sigue hasta lo sólido. Lógica en `jaguaruLaser.ts`; el dibujo en `jaguaruLaserArt.ts` y `JaguaruLaserFx.ts`.
      */
     laser: {
-      /** Alcance para fijar la mira (px), de los ojos al centro de Kerana: 10 tiles. */
-      range: 160,
+      /** Alcance para fijar la mira (px), de los ojos al centro de Kerana: 12,5 tiles (S124; hasta S123, 160). */
+      range: 200,
       /** Largo máximo del rayo si no choca con nada (px): 20 tiles. */
       maxLength: 320,
       /** Paso (px) para ver a Kerana y para buscar dónde se corta el rayo. */
       losStep: 2,
-      /** Medio grosor del rayo que lastima (px), sumado al cuerpo de Kerana (el núcleo y el cuerpo claro del dibujo). */
-      hitHalfWidth: 2,
+      /**
+       * Medio grosor del rayo que lastima (px), sumado al cuerpo de Kerana (el núcleo y el cuerpo claro del dibujo).
+       * S124: de 2 a 4; el dibujo engorda en la misma proporción (`art.paintedHalfWidth`).
+       */
+      hitHalfWidth: 4,
       /** Cuánto adelante de los ojos tiene que estar Kerana (px): detrás de los ojos (o debajo de la cabeza), no dispara. */
       minAhead: 0,
-      /** Corazones que saca. Pasa por el mismo camino que el daño de 1 (inmunidad, Luz de Arasy, god y retroceso). */
-      damage: 2,
+      /**
+       * Corazones que saca (S124: 3; hasta S123, 2). Pasa por el mismo camino que el daño de 1 (inmunidad, Luz de Arasy,
+       * god y retroceso).
+       */
+      damage: 3,
       /**
        * De dónde sale (px desde los pies, hacia donde mira y hacia arriba): el centro de los ojos de la cara en los
        * cuadros 4 y 5 (en el cuadro de 200 × 88 a 2 por unidad: (28, 31) desde la esquina de arriba a la izquierda).
@@ -2305,6 +2381,11 @@ export const GAMEPLAY = {
         ] as readonly (readonly (readonly [number, number])[])[],
         /** Cuántos de cada lista son de la cara (el resto, el del lomo): de ahí sale la mira. */
         faceEyes: [4, 6, 6, 6, 3, 4] as const,
+        /**
+         * El medio grosor que lastima para el que se pintaron el cuerpo y el halo (S117: 2). Se dibujan
+         * `hitHalfWidth / paintedHalfWidth` veces más gruesos: el dibujo sigue al golpe.
+         */
+        paintedHalfWidth: 2,
         /** El cuerpo del rayo: largo y alto de la textura (px de textura; el alto, impar) y variantes del borde. */
         beamLength: 48,
         beamHeight: 15,

@@ -120,6 +120,11 @@ export interface LevelDef {
   cameraLookUp?: number;
   /** Arena final (Yvága): fuera del mapa del mundo; al ganar, final verdadero y créditos (GDD §7). */
   finale?: boolean;
+  /**
+   * Los payeseros del nivel son el fuerte (S124, GAMEPLAY.payesero.strong): l7 e Yvága. Sin valor, el común (l1 y l2).
+   * No mueve a ninguno de lugar: el mapa es el mismo.
+   */
+  strongPayesero?: boolean;
   /** Coordenadas aproximadas del nodo en el mapa (GDD §8.4): x = longitud, y = latitud. */
   mapNode: { x: number; y: number };
 }

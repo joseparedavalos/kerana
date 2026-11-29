@@ -44,10 +44,10 @@ describe('Jaguarú: el guardián del tiempo', () => {
     expect(coarse.elapsedMs).toBeCloseTo(fine.elapsedMs, 6);
   });
 
-  it('unos 2 s con los ojos cerrados y otros 2 abiertos; la dentellada es la parte corta', () => {
+  it('2 s con los ojos cerrados y 1,7 abiertos (S124: el aviso pasó de 0,8 a 0,5 s; lo demás, igual)', () => {
     expect(J.restMs).toBe(2000);
-    expect(J.telegraphMs + J.activeMs + J.recoverMs).toBe(2000);
-    expect(J.activeMs).toBeLessThan(J.telegraphMs);
+    expect(J.telegraphMs + J.activeMs + J.recoverMs).toBe(1700);
+    expect(J.activeMs).toBeLessThanOrEqual(J.telegraphMs);
   });
 
   it('startMs desfasa el ciclo', () => {
