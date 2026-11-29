@@ -2114,8 +2114,10 @@ export const GAMEPLAY = {
    * jugando, no calculando. Kerana corre a 150 px/s; un tile son 16 px.
    */
   payesero: {
-    /** Golpes que aguanta (el tajo cargado cuenta `chargedSlash.damage`). */
+    /** Golpes que aguanta: 3 tajos, normales o cargados (S123). */
     hp: 3,
+    /** Tope de daño por golpe (S123): el tajo cargado le quita lo mismo que el normal. */
+    maxHitDamage: 1,
     /** Alcance (px, distancia en línea recta a Kerana): fuera de él no ataca. ≈ 9 tiles. */
     range: 150,
     /** Hasta dónde la sigue con la mirada (px): gira cuando ella le pasa al otro lado, aunque esté fuera de alcance. */
@@ -2201,8 +2203,10 @@ export const GAMEPLAY = {
    * corto delante y se recupera. No camina ni persigue. Tocarlo no lastima: solo el cucharazo.
    */
   karaiVosa: {
-    /** Golpes que aguanta. */
-    hp: 2,
+    /** Golpes que aguanta: 3 tajos, normales o cargados (S123; hasta S122, 2). */
+    hp: 3,
+    /** Tope de daño por golpe (S123): el tajo cargado le quita lo mismo que el normal. */
+    maxHitDamage: 1,
     /** Distancia horizontal (px) a la que empieza el aviso: 4 tiles. */
     detectRadius: 64,
     /** Diferencia de altura (px) hasta la que la ve: más de 2,5 tiles arriba o abajo, no golpea. */
@@ -2237,8 +2241,10 @@ export const GAMEPLAY = {
    * Ojos cerrados 2 s y abiertos 2 s (aviso + dentellada + cerrarlos). El arquetipo es el Guardián con reloj.
    */
   jaguaru: {
-    /** Golpes que aguanta. */
+    /** Golpes que aguanta: 3 tajos, normales o cargados (S123). */
     hp: 3,
+    /** Tope de daño por golpe (S123): el tajo cargado le quita lo mismo que el normal. */
+    maxHitDamage: 1,
     /** Ojos cerrados (ms): la hoja `idle`, el tiempo para pasar. */
     restMs: 2000,
     /** Abre los ojos (ms), el aviso: cuadros 0 a 3 de `attack`. Con Kerana a la vista, fija la mira (S117). */
@@ -2405,8 +2411,10 @@ export const GAMEPLAY = {
    * borde sin dónde caer, o con Kerana sobre una plataforma que se mueve, frena. Es un Charger con salto (PounceMotor).
    */
   yaguareteAva: {
-    /** Golpes que aguanta. */
+    /** Golpes que aguanta: 3 tajos, normales o cargados (S123). */
     hp: 3,
+    /** Tope de daño por golpe (S123): el tajo cargado le quita lo mismo que el normal. */
+    maxHitDamage: 1,
     /** Distancia horizontal (px) a la que empieza el aviso: 12 tiles (la ve desde el otro lado del hueco). */
     detectRadius: 192,
     /** Diferencia de altura (px) hasta la que la ve: en otra copa más arriba o más abajo, no. */

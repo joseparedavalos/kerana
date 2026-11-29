@@ -11,6 +11,11 @@ export interface EnemyDef {
   archetype: Archetype;
   /** Golpes que aguanta antes de purificarse (GDD §4.1). */
   hp: number;
+  /**
+   * Tope de daño por golpe (S123; los fuertes: payesero, Jaguarú, Yaguareté avá y Karaí Vosá). Con 1, el tajo cargado
+   * quita lo mismo que el normal y siempre hacen falta `hp` tajos. Si falta, el golpe quita su daño entero.
+   */
+  maxHitDamage?: number;
   width: number;
   height: number;
   /** Sprite de otro enemigo que usa (el ñakurutu guasu dibuja el del ñakurutu). */
@@ -119,6 +124,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     archetype: 'caster',
     human: true,
     hp: GAMEPLAY.payesero.hp,
+    maxHitDamage: GAMEPLAY.payesero.maxHitDamage,
     width: 18,
     height: 54,
     detectRadius: GAMEPLAY.payesero.range,
@@ -295,6 +301,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     archetype: 'charger',
     pounces: true,
     hp: GAMEPLAY.yaguareteAva.hp,
+    maxHitDamage: GAMEPLAY.yaguareteAva.maxHitDamage,
     width: 38,
     height: 22,
     detectRadius: GAMEPLAY.yaguareteAva.detectRadius,
@@ -313,6 +320,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     archetype: 'guard',
     human: true,
     hp: GAMEPLAY.karaiVosa.hp,
+    maxHitDamage: GAMEPLAY.karaiVosa.maxHitDamage,
     width: 14,
     height: 48,
     detectRadius: GAMEPLAY.karaiVosa.detectRadius,
@@ -327,6 +335,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     archetype: 'guard',
     clock: true,
     hp: GAMEPLAY.jaguaru.hp,
+    maxHitDamage: GAMEPLAY.jaguaru.maxHitDamage,
     width: 40,
     height: 32,
   },
