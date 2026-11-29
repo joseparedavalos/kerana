@@ -12,6 +12,11 @@ const A = L.art;
 const F = L.fx;
 const DETAIL = A.detail;
 const TEX = 1 / DETAIL;
+/**
+ * Cuántas veces más grueso que como se pintó se dibuja el rayo (el cuerpo, el halo, la bola de los ojos y el punto
+ * caliente en la pared): sigue a `hitHalfWidth` (S124).
+ */
+const THICK = L.hitHalfWidth / A.paintedHalfWidth;
 
 /** Pone los píxeles en una textura de lienzo nueva (una sola vez por clave y por partida). */
 function ensureTexture(scene: Phaser.Scene, key: string, paint: () => RgbaImage): string {
@@ -376,19 +381,19 @@ export class JaguaruLaserFx {
       .setPosition(this.mx, this.my)
       .setSize(w, A.beamHeight)
       .setRotation(angle)
-      .setScale(TEX, TEX * width * this.vibrateScale)
+      .setScale(TEX, TEX * THICK * width * this.vibrateScale)
       .setAlpha(fade, far, fade, far)
       .setVisible(true);
     this.halo
       .setPosition(this.mx, this.my)
       .setSize(w, A.haloHeight)
       .setRotation(angle)
-      .setScale(TEX, TEX * width)
+      .setScale(TEX, TEX * THICK * width)
       .setAlpha(fade * this.flicker, far * this.flicker, fade * this.flicker, far * this.flicker)
       .setVisible(true);
     this.orb
       .setPosition(this.mx, this.my)
-      .setScale(F.orbScale * TEX * (0.7 + 0.3 * width) * this.vibrateScale)
+      .setScale(F.orbScale * TEX * THICK * (0.7 + 0.3 * width) * this.vibrateScale)
       .setAlpha(fade)
       .setVisible(true);
     // Chispas a lo largo.
@@ -404,7 +409,7 @@ export class JaguaruLaserFx {
     }
     this.hot
       .setPosition(this.ex, this.ey)
-      .setScale(F.hotScale * TEX * (0.6 + 0.4 * width) * this.vibrateScale)
+      .setScale(F.hotScale * TEX * THICK * (0.6 + 0.4 * width) * this.vibrateScale)
       .setAlpha(fade)
       .setVisible(true);
     this.cutMs -= deltaMs;
