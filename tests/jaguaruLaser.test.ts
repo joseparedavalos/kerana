@@ -7,6 +7,7 @@ import { paintAim, paintBeam, paintFlash, paintGlow, paintHalo, paintRing } from
 import l6Text from '../tools/levels/l6.txt?raw';
 import levelSrc from '../src/scenes/LevelScene.ts?raw';
 import guardSrc from '../src/entities/enemies/Guard.ts?raw';
+import fxSrc from '../src/entities/enemies/JaguaruLaserFx.ts?raw';
 
 // S117: el rayo de los ojos del Jaguarú (reemplaza a la dentellada de S77).
 const J = GAMEPLAY.jaguaru;
@@ -61,11 +62,11 @@ describe('Jaguarú, el rayo: cuándo dispara', () => {
     expect(canAim(mx, my, 1, mx + S.range - 1, my, S, corridor())).toBe(true);
   });
 
-  it('no dispara fuera del alcance (10 tiles)', () => {
-    expect(S.range).toBe(160);
+  it('no dispara fuera del alcance (12,5 tiles desde S124; antes, 10)', () => {
+    expect(S.range).toBe(200);
     expect(canAim(mx, my, 1, mx + S.range + 1, my, S, corridor())).toBe(false);
-    // También en diagonal: cuenta la distancia, no solo la horizontal.
-    expect(canAim(mx, my, 1, mx + 120, my - 120, S, () => false)).toBe(false);
+    // También en diagonal: cuenta la distancia, no solo la horizontal (150 y 150: 212).
+    expect(canAim(mx, my, 1, mx + 150, my - 150, S, () => false)).toBe(false);
     const r = runCycle(() => [mx + S.range + 20, 200]);
     expect(r).toMatchObject({ aims: 0, fires: 0, hits: 0 });
   });
@@ -101,8 +102,8 @@ describe('Jaguarú, el rayo: la mira fija y el daño', () => {
     expect(r.brain.ax).toBeCloseTo(mx + 40 + J.restMs * 0.02, 6);
   });
 
-  it('quieta: le da una sola vez por ciclo, con daño 2', () => {
-    expect(S.damage).toBe(2);
+  it('quieta: le da una sola vez por ciclo, con daño 3 (S124; antes, 2)', () => {
+    expect(S.damage).toBe(3);
     const r = runCycle(() => [mx + 80, 200]);
     expect(r).toMatchObject({ aims: 1, fires: 1, hits: 1 });
   });
@@ -130,8 +131,8 @@ describe('Jaguarú, el rayo: la mira fija y el daño', () => {
     expect(hits).toBe(2);
   });
 
-  it('el ciclo dura lo mismo que antes (S77): 2 s cerrados, 0,8 de aviso, 0,5 de rayo, 0,7 al cerrar; con o sin mira', () => {
-    expect([J.restMs, J.telegraphMs, J.activeMs, J.recoverMs]).toEqual([2000, 800, 500, 700]);
+  it('el ciclo: 2 s cerrados, 0,5 de aviso (S124; antes, 0,8), 0,5 de rayo, 0,7 al cerrar; con o sin mira', () => {
+    expect([J.restMs, J.telegraphMs, J.activeMs, J.recoverMs]).toEqual([2000, 500, 500, 700]);
     for (const near of [true, false]) {
       const m = motor();
       const b = new LaserBrain(S);
@@ -146,7 +147,7 @@ describe('Jaguarú, el rayo: la mira fija y el daño', () => {
     }
   });
 
-  it('el daño 2 pasa por el mismo camino que el de 1 (hurtPlayer: inmunidad, god y retroceso)', () => {
+  it('el daño 3 pasa por el mismo camino que el de 1 (hurtPlayer: inmunidad, god y retroceso)', () => {
     expect(levelSrc).toContain('if (enemy.projectileHits(this.playerRect)) this.hurtPlayer(enemy.x, enemy.projectileDamage);');
     expect(guardSrc).toContain('return this.laser ? JAGUARU.laser.damage : super.projectileDamage;');
   });
@@ -183,6 +184,57 @@ describe('Jaguarú, el rayo: por dónde va', () => {
     expect(segmentHitsRect(0, 48.5, 100, 48.5, r, 2)).toBe(true);
     expect(segmentHitsRect(0, 55, 40, 55, r)).toBe(false);
     expect(segmentHitsRect(0, 0, 100, 100, r)).toBe(true);
+  });
+});
+
+// S124: el rayo más grande y más dañino: medio grosor 4 (antes 2), alcance 200 (antes 160), quita 3 (antes 2).
+describe('Jaguarú, el rayo más grande (S124)', () => {
+  const [mx, my] = [100 + S.muzzle.forward, 200 - S.muzzle.up];
+  const open = () => false;
+
+  /** Mira fija con Kerana centrada en la altura de los ojos (rayo horizontal); en el golpe, sus pies en `feetHit`. */
+  const shot = (aimX: number, feetHit: number) => {
+    const m = motor();
+    const b = new LaserBrain(S);
+    let hits = 0;
+    const cycle = J.restMs + J.telegraphMs + J.activeMs + J.recoverMs;
+    for (let t = 0; t <= cycle; t += 10) {
+      const s = m.step(t === 0 ? 0 : 10, false);
+      const feet = s === 'active' ? feetHit : my + KH / 2;
+      b.update(s, 100, 200, 1, aimX, feet - KH / 2, open);
+      if (b.hits(s, kerana(aimX, feet))) hits++;
+    }
+    return hits;
+  };
+
+  it('los valores: medio grosor 4, alcance 200, daño 3', () => {
+    expect([S.hitHalfWidth, S.range, S.damage]).toEqual([4, 200, 3]);
+  });
+
+  it('el ancho: le da con el cuerpo a 3,9 del rayo (antes, con 2, no) y no a 4,1', () => {
+    // Kerana se agacha bajo el rayo en el aviso: su cabeza queda `gap` px debajo de la línea.
+    const under = (gap: number) => my + gap + KH;
+    expect(shot(mx + 60, under(3.9))).toBe(1);
+    expect(shot(mx + 60, under(4.1))).toBe(0);
+    expect(segmentHitsRect(mx, my, mx + 200, my, kerana(mx + 60, under(3.9)), 2)).toBe(false);
+    // Arriba del rayo, lo mismo: sus pies a 3,9 o a 4,1 sobre la línea.
+    expect(shot(mx + 60, my - 3.9)).toBe(1);
+    expect(shot(mx + 60, my - 4.1)).toBe(0);
+  });
+
+  it('el alcance: fija la mira a 199 px de los ojos (antes, fuera de los 160) y no a 201', () => {
+    expect(canAim(mx, my, 1, mx + 199, my, S, open)).toBe(true);
+    expect(canAim(mx, my, 1, mx + 201, my, S, open)).toBe(false);
+    expect(canAim(mx, my, 1, mx + 180, my, { ...S, range: 160 }, open)).toBe(false);
+    expect(shot(mx + 199, my + KH / 2)).toBe(1);
+    expect(shot(mx + 201, my + KH / 2)).toBe(0);
+  });
+
+  it('el dibujo engorda en la misma proporción que el golpe: el doble del que se pintó', () => {
+    expect(S.hitHalfWidth / S.art.paintedHalfWidth).toBe(2);
+    expect(fxSrc).toContain('const THICK = L.hitHalfWidth / A.paintedHalfWidth;');
+    expect(fxSrc).toContain('.setScale(TEX, TEX * THICK * width * this.vibrateScale)');
+    expect(fxSrc).toContain('.setScale(TEX, TEX * THICK * width)');
   });
 });
 
