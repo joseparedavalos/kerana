@@ -939,13 +939,20 @@ async function main() {
     const cuts = await payPage.evaluate(() => window.__PAYE_CUTS__);
     const hitsAfter = (await payLog()).hits.length;
     check(cuts >= 1 && hitsAfter === 0, `payesero: el sable corta el payé y no lastima (${cuts} cortado, ${hitsAfter} golpes)`);
-    // La purificación: humo, destello, el aura se apaga y se desvanece; después ya no está.
-    await payPage.evaluate(() => {
+    // La purificación: humo, destello, el aura se apaga y se desvanece; después ya no está. S123: el payesero pide
+    // siempre 3 tajos (tope de 1 por golpe): con dos cargados sigue en pie y el tercero lo purifica.
+    const strongHits = await payPage.evaluate(() => {
       const s = window.__KERANA_DEBUG__.scene;
       window.__KERANA_DEBUG__.player.body.reset(60 * 16 + 8, 11 * 16);
       const e = s.enemies.find((en) => en.def.id === 'payesero' && Math.floor(en.x / 16) === 73);
-      e.hit(e.hp, 1);
+      const after = [];
+      for (let i = 0; i < 3; i++) {
+        e.hit(3, 1);
+        after.push(e.purified);
+      }
+      return after.join();
     });
+    check(strongHits === 'false,false,true', `payesero: tres tajos cargados, se purifica en el tercero (${strongHits})`);
     const fadingAt = () =>
       payPage.evaluate(() => {
         const e = window.__KERANA_DEBUG__.scene.enemies.find((en) => en.def.id === 'payesero' && Math.floor(en.x / 16) === 73);
