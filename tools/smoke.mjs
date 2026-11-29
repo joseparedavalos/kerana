@@ -853,6 +853,16 @@ async function main() {
     // S63: cuatro. Los dos de S62 y dos más: la ruta alta de la ladera (x 156) y la repisa del secreto en la cueva (x 282).
     const payXs = async () => (await payInfo()).xs.split(',').map(Number).sort((a, b) => a - b).join(',');
     check((await payXs()) === '73,156,270,282', `payesero: cuatro en l1, ladera x 73 y x 156, cueva x 270 y x 282 (${await payXs()})`);
+    // S124: los de l1 son el común, como siempre: carga 900, payé que quita 1, sin brillo en el mbaraka.
+    const payCommon = await payPage.evaluate(() =>
+      window.__KERANA_DEBUG__.scene.enemies
+        .filter((e) => e.def.id === 'payesero')
+        .map((e) => ({ strong: e.strong, charge: e.def.telegraphMs, dmg: e.projectileDamage, glow: e.mbarakaLevel !== null })),
+    );
+    check(
+      payCommon.length === 4 && payCommon.every((p) => p.strong === false && p.charge === 900 && p.dmg === 1 && !p.glow),
+      `payesero: los de l1 son el común (carga 900, quita 1, sin brillo en el mbaraka) (${JSON.stringify(payCommon)})`,
+    );
     // Cada golpe a Kerana y cada caída se anotan dentro del juego: con el contenedor cargado, sondear desde afuera
     // llega tarde (en S62 el chequeo vio dos corazones menos: ya había pegado el segundo payé).
     await payPage.evaluate(() => {
@@ -2845,8 +2855,16 @@ async function main() {
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
         enemies: s.enemies.reduce((acc, e) => ({ ...acc, [e.def.id]: (acc[e.def.id] ?? 0) + 1 }), {}),
         traps: s.trapCells ? s.trapCells.reduce((n, v) => n + v, 0) : 0,
+        // S124: el payesero del patio es el fuerte.
+        payeseros: s.enemies
+          .filter((e) => e.def.id === 'payesero')
+          .map((e) => ({ strong: e.strong, charge: e.def.telegraphMs, dmg: e.projectileDamage, glow: e.mbarakaLevel !== null })),
       };
     });
+    check(
+      l7RunInfo.payeseros.length === 1 && l7RunInfo.payeseros.every((p) => p.strong === true && p.charge === 500 && p.dmg === 2 && p.glow),
+      `nivel 7: el payesero del patio es el fuerte (carga 500, quita 2, el mbaraka brilla) (${JSON.stringify(l7RunInfo.payeseros)})`,
+    );
     const C7 = L7_COUNTS;
     check(
       l7RunInfo.movers === C7.movers &&
@@ -3059,8 +3077,16 @@ async function main() {
         pickups: picks,
         enemies: kinds,
         bg: s.backdrop.debugState,
+        // S124: los payeseros de Yvága son el fuerte.
+        payeseros: s.enemies
+          .filter((e) => e.def.id === 'payesero')
+          .map((e) => ({ strong: e.strong, charge: e.def.telegraphMs, dmg: e.projectileDamage, glow: e.mbarakaLevel !== null })),
       };
     });
+    check(
+      yvInfo.payeseros.length === 3 && yvInfo.payeseros.every((p) => p.strong === true && p.charge === 500 && p.dmg === 2 && p.glow),
+      `Yvága: los tres payeseros son el fuerte (carga 500, quita 2, el mbaraka brilla) (${JSON.stringify(yvInfo.payeseros)})`,
+    );
     const YV = { mbopi: 4, teju_i: 2, nakurutu: 2, payesero: 3, karakara: 3, abejas: 2, kai: 2, mboi_colgante: 2, taitetu: 4, yaguarete_ava: 2, jagua_hu: 1 };
     check(
       yvInfo.size[0] === 44 &&
