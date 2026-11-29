@@ -14,6 +14,7 @@
 //     Mover:   id=… speed=px/s waitMs=… mode=loop|run|toggle solid=true|false
 //     Gate:    id=…
 //     Switch:  target=<id de una reja o un Mover> (obligatorio) ms=<0 permanente | ms encendido>
+//              S125: target2=<id> ms2=<…>: un segundo objetivo, con su propio tiempo (la piedra de adentro de l1)
 //     Bouncer: kind=once (un solo uso) | kind=sleep (dormido hasta un tajo cargado)
 //     Checkpoint (S92): id=N. Sin esto los fuegos se numeran en el orden de la grilla (por filas, de arriba abajo);
 //       `?boss=1` empieza en el de número más alto, que tiene que ser el de la antesala (Yvága sube: va primero).
@@ -232,7 +233,7 @@ function applyAts(objects, ats, prop) {
   }
 }
 
-/** Cada Switch nombra un objetivo (`target`) que tiene que existir como `id` de una reja o un Mover. */
+/** Cada Switch nombra un objetivo (`target`, y S125 `target2`) que tiene que existir como `id` de una reja o un Mover. */
 function checkSwitchLinks(objects, warnings) {
   const val = (o, k) => o.properties?.find((p) => p.name === k)?.value;
   const ids = new Set(objects.filter((o) => o.type === 'Gate' || o.type === 'Mover').map((o) => val(o, 'id')).filter((v) => v !== undefined).map(String));
@@ -243,6 +244,14 @@ function checkSwitchLinks(objects, warnings) {
     if (target === undefined) throw new Error(`Switch en ${where} sin "target": agregá "at ${o.x / TILE},${o.y / TILE} target=<id>".`);
     if (!ids.has(String(target))) throw new Error(`Switch en ${where}: no hay reja ni Mover con id "${target}".`);
     used.add(String(target));
+    const second = val(o, 'target2');
+    if (second === undefined) {
+      if (val(o, 'ms2') !== undefined) throw new Error(`Switch en ${where}: "ms2" sin "target2".`);
+      continue;
+    }
+    if (!ids.has(String(second))) throw new Error(`Switch en ${where}: no hay reja ni Mover con id "${second}" (target2).`);
+    if (String(second) === String(target)) throw new Error(`Switch en ${where}: "target2" repite "target" (${target}).`);
+    used.add(String(second));
   }
   // S32: un farol con `target` también es un disparador (l7).
   for (const o of objects.filter((o) => o.type === 'Lantern' && val(o, 'target') !== undefined)) {
