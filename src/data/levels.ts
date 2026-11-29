@@ -126,6 +126,8 @@ export const LEVELS: Partial<Record<LevelId, LevelDef>> = {
     earthBackdrop: true,
     // S109: la roca del cerro sin repetirse (variantes por celda) y con detalle según la profundidad.
     terrainDetail: { sheet: 'cerro', seed: 109 },
+    // S122: las bocas de cueva metidas en el cerro (luz que entra, marco dentado y arco con raíces y lianas).
+    caveMouths: { seed: 122 },
     musicKey: '',
     boss: 'teju_jagua',
     gift: 'charged_slash',

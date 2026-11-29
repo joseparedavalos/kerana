@@ -97,6 +97,14 @@ export class LevelBackdrop {
   private readonly cave?: Phaser.GameObjects.Image;
   private readonly edges: Phaser.GameObjects.Image[] = [];
   private readonly caves: Area[] = [];
+  /**
+   * S122 (bocas de cueva): un recorte del fondo de cueva por rect `Cave`, cortado dentro de la roca (`left`, `right`,
+   * unidades del mundo) y en alto si el rect no ocupa todo el nivel. El primero usa `cave`; los demás, una copia.
+   */
+  private readonly caveCrops: { img: Phaser.GameObjects.Image; area: Area; left: number; right: number; full: boolean }[] = [];
+  /** S122: con bocas no hay degradado en el borde; ¿se ve algún recorte del fondo de cueva en este cuadro? */
+  private readonly mouths: boolean;
+  private caveShown = false;
   private readonly brightness: number;
   private readonly fit: { scale: number; top: number };
   /** Cuánto baja el fondo con la vista arriba del nivel (S28; 0 si el nivel no tiene alto para desplazarse). Lo de arriba lo cubre `fill`. */
@@ -115,7 +123,10 @@ export class LevelBackdrop {
     private readonly flashes: () => boolean = () => true,
     /** S108: qué tiles tapan del todo lo que va detrás (`opaqueMask`), con su ancho, alto y lado; sin él, nada tapa. */
     private readonly opaque?: { mask: Uint8Array; width: number; height: number; tile: number },
+    /** S122: el nivel tiene bocas de cueva (`caveMouths`): recorte por rect y sin degradado en el borde. */
+    mouths = false,
   ) {
+    this.mouths = mouths;
     this.brightness = defs.brightness ?? 1;
     this.climbTravel = defs.climb ? Math.max(0, this.climbHeight(defs.far) - VIEW.height) : 0;
     const climb = this.climbTravel > 0;
@@ -142,8 +153,8 @@ export class LevelBackdrop {
       if (defs.caveLife && defs.cave) {
         this.caveLife = new CaveLife(scene, defs.caveLife, defs.cave, this.pixels(defs.cave), this.cave.frame.width, CFG.depth + CAVE_DEPTH + 0.05);
       }
-      this.makeEdgeTexture();
-      for (let i = 0; i < 2; i++) {
+      if (!mouths) this.makeEdgeTexture();
+      for (let i = 0; i < (mouths ? 0 : 2); i++) {
         this.edges.push(
           scene.add
             .image(0, 0, EDGE_KEY)
@@ -164,7 +175,9 @@ export class LevelBackdrop {
   }
 
   get images(): Phaser.GameObjects.Image[] {
-    return [this.far, this.cave].filter((img): img is Phaser.GameObjects.Image => img !== undefined);
+    const list = [this.far, this.cave].filter((img): img is Phaser.GameObjects.Image => img !== undefined);
+    for (const c of this.caveCrops) if (c.img !== this.cave) list.push(c.img);
+    return list;
   }
 
   /** Todo lo que dibuja el fondo (para que la luz del nivel oscuro no lo toque). */
@@ -172,6 +185,7 @@ export class LevelBackdrop {
     return [
       this.far,
       this.cave,
+      ...this.caveCrops.filter((c) => c.img !== this.cave).map((c) => c.img),
       this.fill,
       this.fillEdge,
       this.mist,
@@ -186,8 +200,55 @@ export class LevelBackdrop {
     );
   }
 
-  addCave(area: Area): void {
+  /**
+   * Zona de cueva. S122: con bocas, `crop` dice dónde se corta su fondo (unidades del mundo, dentro de la roca del
+   * borde; ver `caveCropEdges`).
+   */
+  addCave(area: Area, crop?: { left: number; right: number }): void {
     this.caves.push(area);
+    if (!this.mouths || !this.cave) return;
+    const img =
+      this.caveCrops.length === 0
+        ? this.cave
+        : this.scene.add
+            .image(0, 0, this.cave.texture.key)
+            .setOrigin(this.cave.originX, this.cave.originY)
+            .setScrollFactor(0)
+            .setScale(this.cave.scaleX, this.cave.scaleY)
+            .setDepth(this.cave.depth)
+            .setVisible(false);
+    const full = area.y <= 0 && area.y + area.height >= this.mapHeight;
+    this.caveCrops.push({ img, area, left: crop?.left ?? area.x, right: crop?.right ?? area.x + area.width, full });
+    // La copia lleva el brillo del fondo, como las demás (el ambiente de un nivel oscuro se aplica en cada cuadro).
+    if (img !== this.cave) this.applyTint(0xffffff);
+  }
+
+  /**
+   * S122: un tramo más del fondo de cueva (unidades del mundo), para el borde dentado de una boca: el mismo recorte en
+   * una franja horizontal. No cuenta para el tramo de la vida de la cueva.
+   */
+  addCaveBand(band: { x0: number; x1: number; y0: number; y1: number }): void {
+    if (!this.mouths || !this.cave) return;
+    const img = this.scene.add
+      .image(0, 0, this.cave.texture.key)
+      .setOrigin(this.cave.originX, this.cave.originY)
+      .setScrollFactor(0)
+      .setScale(this.cave.scaleX, this.cave.scaleY)
+      .setDepth(this.cave.depth)
+      .setVisible(false);
+    const area = { x: band.x0, y: band.y0, width: band.x1 - band.x0, height: band.y1 - band.y0 };
+    this.caveCrops.push({ img, area, left: band.x0, right: band.x1, full: false });
+    this.applyTint(0xffffff);
+  }
+
+  /** S122: cuántos recortes del fondo de cueva hay (los rect y los tramos de las bocas) y cuántos se ven. */
+  get caveCropCount(): { total: number; visible: number } {
+    return { total: this.caveCrops.length, visible: this.caveCrops.filter((c) => c.img.visible).length };
+  }
+
+  /** S122: ¿se ve el fondo de cueva en este cuadro? */
+  private get caveVisible(): boolean {
+    return this.mouths ? this.caveShown : this.cave?.visible === true;
   }
 
   /** Posición según la cámara y tramo de cueva a la vista. `ambient`: color del nivel oscuro. */
@@ -217,12 +278,13 @@ export class LevelBackdrop {
       this.fillEdge?.setPosition(left, imageTop);
     }
     this.updateCanopy(show, left, imageTop - this.maxUncovered);
-    if (this.cave) this.updateCave(cam.worldView.x, off, panX);
+    if (this.cave && this.mouths) this.updateCaveCrops(cam.worldView.x, cam.worldView.y, panX, panY);
+    else if (this.cave) this.updateCave(cam.worldView.x, off, panX);
     this.viewNow.x = cam.worldView.x;
     this.viewNow.y = cam.worldView.y;
     this.viewNow.offX = off.x;
     this.viewNow.offY = off.y;
-    this.viewNow.cave = this.cave?.visible === true;
+    this.viewNow.cave = this.caveVisible;
     this.caveScreen.left = off.x + this.caveClip.left;
     this.caveScreen.right = off.x + this.caveClip.right;
     this.updateAmbient(left, imageTop);
@@ -244,6 +306,49 @@ export class LevelBackdrop {
     // Degradado en cada boca de la cueva que cae dentro del mapa (no en los bordes del nivel).
     this.placeEdge(this.edges[0], span?.left, viewX, off);
     this.placeEdge(this.edges[1], span?.right, viewX, off);
+  }
+
+  /**
+   * S122: cada rect con su recorte, cortado dentro de la roca del borde; en alto, solo lo del rect si no ocupa todo el
+   * nivel. El tramo de la vida de la cueva (y lo que tapa al cielo) es el de los rect de alto entero.
+   */
+  private updateCaveCrops(viewX: number, viewY: number, panX: number, panY: number): void {
+    let shown = false;
+    let spanL = Infinity;
+    let spanR = -Infinity;
+    const imgTop = this.fit.top + panY;
+    for (const c of this.caveCrops) {
+      const img = c.img;
+      const l = Math.max(0, c.left - viewX);
+      const r = Math.min(VIEW.width, c.right - viewX);
+      if (r <= l) {
+        img.setVisible(false);
+        continue;
+      }
+      const h = img.frame.height;
+      let y0 = 0;
+      let y1 = h;
+      if (!c.full) {
+        y0 = Math.max(0, Math.min(h, (c.area.y - viewY - imgTop) / img.scaleY));
+        y1 = Math.max(0, Math.min(h, (c.area.y + c.area.height - viewY - imgTop) / img.scaleY));
+      }
+      if (y1 <= y0) {
+        img.setVisible(false);
+        continue;
+      }
+      img.setVisible(true).setCrop((l - panX) / img.scaleX, y0, (r - l) / img.scaleX, y1 - y0);
+      shown = true;
+      if (c.full) {
+        spanL = Math.min(spanL, l);
+        spanR = Math.max(spanR, r);
+      }
+    }
+    this.caveShown = shown;
+    const any = spanL < spanR;
+    this.caveClip.left = any ? spanL : 0;
+    this.caveClip.right = any ? spanR : 0;
+    // Cueva de borde a borde: el cielo no se ve.
+    this.far?.setVisible(!any || spanL > 0 || spanR < VIEW.width);
   }
 
   /** Degradado en `x` (unidades desde el borde izquierdo de la vista), si cae dentro del mapa y cerca de la vista. */
@@ -272,7 +377,7 @@ export class LevelBackdrop {
     // S96: en los mismos px de arte que la imagen (su esquina y su escala), así se mueve con ella en todo el nivel.
     this.sun?.update(left, imageTop, this.far?.scaleX ?? 1, this.far?.scaleY ?? 1, now, visible && this.flashes());
     // S108: la vista está afuera de la cueva si su centro no cae en el tramo de cueva (la espera de los loros empieza ahí).
-    const caveOn = this.cave?.visible === true;
+    const caveOn = this.caveVisible;
     const mid = VIEW.width / 2;
     const outside = !caveOn || this.caveClip.left > mid || this.caveClip.right < mid;
     const life = this.lifeOn;
@@ -322,7 +427,7 @@ export class LevelBackdrop {
     return {
       images: this.images.length,
       far: this.far?.visible ?? false,
-      cave: this.cave?.visible ?? false,
+      cave: this.caveVisible,
       edges: this.edges.filter((e) => e.visible).length,
       // S92: recorrido del fondo de subida, y dónde quedó la imagen lejana en la vista (borde de arriba y alto, unidades).
       climb: this.climbTravel,
