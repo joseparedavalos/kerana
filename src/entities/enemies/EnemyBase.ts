@@ -3,6 +3,7 @@ import { GAMEPLAY } from '../../config/gameplay';
 import { ENEMY_SPRITES } from '../../assets/manifest';
 import type { EnemyDef } from '../../data/enemies';
 import { takesDamage } from '../../systems/lightLogic';
+import { hitDamage } from './hitLogic';
 import { skinIfAvailable, type SkinOptions, type SpriteSkin } from '../../systems/SpriteSkin';
 import { colorForKey } from '../../utils/placeholder';
 import { ensureSoftGlow } from '../../utils/softGlow';
@@ -138,10 +139,13 @@ export abstract class EnemyBase extends Phaser.Physics.Arcade.Sprite {
     return takesDamage(this.def.needsLight === true, this.lit);
   }
 
-  /** Golpe del sable de Kerana: `dir` es hacia dónde sale despedido. En la oscuridad el sable atraviesa al póra. */
+  /**
+   * Golpe del sable de Kerana: `dir` es hacia dónde sale despedido. En la oscuridad el sable atraviesa al póra. Los
+   * fuertes tienen un tope por golpe (`def.maxHitDamage`, S123): el tajo cargado les quita lo mismo que el normal.
+   */
   hit(damage: number, dir: 1 | -1): void {
     if (this.purified || !this.vulnerable) return;
-    this.hp -= damage;
+    this.hp -= hitDamage(damage, this.def.maxHitDamage);
     this.flashing = true;
     this.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.body.setVelocityX(dir * GAMEPLAY.attack.knockback);
