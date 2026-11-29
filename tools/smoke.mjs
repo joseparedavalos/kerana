@@ -464,7 +464,13 @@ async function main() {
       bgStart.caveLife?.crystals > 0 && bgStart.dusk?.rays === 0 && bgStart.dusk?.wisps === 0 && (bgStart.skyLife?.birds.length ?? 0) === 0,
       `nivel 1: la cueva inicial tiene su vida y nada de afuera (${JSON.stringify({ cave: bgStart.caveLife, rays: bgStart.dusk?.rays, wisps: bgStart.dusk?.wisps })})`,
     );
-    // Boca de la cueva inicial (x ≈ 45) y de la cueva de C (x ≈ 230; S19, corrida 40 tiles por la quebrada en S85): cielo y cueva a la vez, con el borde oscuro.
+    // Boca de la cueva inicial (x ≈ 45) y de la cueva de C (x ≈ 230; S19, corrida 40 tiles por la quebrada en S85): cielo y
+    // cueva a la vez. S122: sin el degradado del borde; el fondo de cueva llega al borde dentado de la boca en tramos.
+    const mouthState = (page) =>
+      page.evaluate(() => {
+        const s = window.__KERANA_DEBUG__.scene;
+        return { parts: s.caveMouthParts.length, visible: s.caveMouthParts.filter((p) => p.visible).length, tinted: s.caveMouthTinted, crops: s.backdrop.caveCropCount };
+      });
     for (const [tx, ty] of [
       [45, 11],
       [230, 10],
@@ -472,7 +478,11 @@ async function main() {
       await title.evaluate(([x, y]) => window.__KERANA_DEBUG__.player.body.reset(x * 16, y * 16), [tx, ty]);
       await sleep(1200);
       const bgMouth = await backdropState(title);
-      check(bgMouth.cave && bgMouth.far && bgMouth.edges === 1, `nivel 1: en la boca x ${tx} se ven cielo y cueva con el borde (${JSON.stringify({ ...bgMouth, dusk: undefined, caveLife: undefined })})`);
+      const mouth = await mouthState(title);
+      check(
+        bgMouth.cave && bgMouth.far && bgMouth.edges === 0 && mouth.parts === 6 && mouth.crops.visible >= 2 && (mouth.tinted.Ground ?? 0) > 0,
+        `nivel 1: en la boca x ${tx} se ven cielo y cueva, la boca dibujada y sin el degradado (${JSON.stringify({ ...bgMouth, dusk: undefined, caveLife: undefined, mouth })})`,
+      );
       await title.screenshot({ path: join(SHOTS, `bg-l1-boca-${tx}.png`) });
     }
     await title.evaluate(() => window.__KERANA_DEBUG__.player.body.reset(72 * 16, 8 * 16));

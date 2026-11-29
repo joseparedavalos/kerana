@@ -97,6 +97,12 @@ export interface LevelDef {
    */
   terrainDetail?: { sheet: string; seed: number };
   /**
+   * S122: las bocas de cueva (l1). La roca se tiñe por la luz del día que entra por cada boca (no por el borde de los
+   * rect `Cave`), el fondo de cueva se corta dentro de la roca con un marco dentado en la abertura y la boca lleva un arco
+   * con dientes, raíces y lianas (GAMEPLAY.backdrop.caveMouth). `seed`: el dibujo de cada boca. Solo dibujo.
+   */
+  caveMouths?: { seed: number };
+  /**
    * S110: un brillo que corre por la superficie del agua (trazos de luz que aparecen, corren y se apagan; GAMEPLAY.backdrop
    * .waterGlints). Solo dibujo; con «Destellos» apagado no se ve.
    */

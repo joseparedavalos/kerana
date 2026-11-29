@@ -78,6 +78,10 @@ import { depthTint, detailConfigFor, glowTileFor, planTerrainDecals, planTerrain
 import { WaterGlints } from '../systems/WaterGlints';
 import { surfaceRuns } from '../systems/waterGlintLogic';
 import { LevelBackdrop } from '../systems/LevelBackdrop';
+import { caveAirLight, caveCropEdges, cornerLight, findMouths, lightAt, type CaveGrid, type CaveMouth, type CaveRect } from '../systems/caveMouthLogic';
+import { mouthBands, mouthGlowPixels, paintMouthArch, paintMouthRim } from '../systems/caveMouthArt';
+import { CornerTints, useCornerTints } from '../systems/CornerTint';
+import { mix as mixColor, type Pixels } from '../systems/pixelArt';
 import { opaqueMask } from '../systems/backdropLogic';
 import { hasSprite, spriteDetail } from '../systems/SpriteSkin';
 import { queueBackgrounds } from '../assets/backgrounds';
@@ -273,6 +277,23 @@ export class LevelScene extends Phaser.Scene {
   private terrainCrystals: { x: number; y: number }[] = [];
   /** S120: la roca honda de las cuevas (`ShellPaint.caveDeep`), que va entera pero sin calcomanías. */
   private caveDeep: Uint8Array | null = null;
+  /** S122: el tinte de cada celda por la profundidad (S109), antes de los tintes de cueva; null sin detalle. */
+  private groundShade: Uint32Array | null = null;
+  /**
+   * S122: las bocas de cueva (`caveMouths`): la grilla, la luz del aire y de las esquinas, las bocas y los rect `Cave`
+   * con dónde se corta su fondo (unidades). null si el nivel no tiene.
+   */
+  private caveMouthPlan: {
+    grid: CaveGrid;
+    air: Float32Array;
+    corners: Float32Array;
+    mouths: CaveMouth[];
+    rects: { x: number; y: number; width: number; height: number; crop: { left: number; right: number } }[];
+  } | null = null;
+  /** S122: lo que se dibujó de las bocas (para la prueba de humo y las capturas). */
+  caveMouthParts: Phaser.GameObjects.Image[] = [];
+  /** S122: cuántas casillas llevan tinte por esquina, por capa. */
+  caveMouthTinted: Record<string, number> = {};
   /** S110: la hoja de detalle del nivel (null sin `terrainDetail`), para la roca que se rompe. */
   private terrainDetail: TerrainDetailSheet | null = null;
   /** S110: el brillo que corre por el agua (`waterGlints` en levels.ts). */
@@ -441,12 +462,15 @@ export class LevelScene extends Phaser.Scene {
       this.map.heightInPixels,
       () => SaveManager.current.settings.flashes,
       this.def.backgrounds.dusk ? this.opaqueTiles() : undefined,
+      this.caveMouthPlan !== null,
     );
     // El fondo no recibe la luz del nivel oscuro: se tiñe con el ambiente (la oscuridad sigue por encima).
     for (const layer of this.backdrop.layers) this.darkness?.glow(layer);
     if (this.def.finale && !this.backdrop.hasImage) addYvagaSky(this, this.map.widthInPixels, this.map.heightInPixels);
     this.checkpointFronts = [];
     const spawn = this.buildObjects();
+    // S122: la luz de las bocas de cueva (los tintes de la roca, el marco, la luz del fondo y el arco).
+    this.lightCaveMouths();
     // S121: la franja de piso delante de cada fogata, con los tintes de cueva ya puestos.
     for (const paint of this.checkpointFronts) paint();
     this.linkBreakables();
@@ -1781,10 +1805,14 @@ export class LevelScene extends Phaser.Scene {
     }
     this.earth = null;
     this.caveDeep = null;
+    this.groundShade = null;
+    this.caveMouthParts = [];
+    this.caveMouthTinted = {};
     this.terrainDetailLayer = null;
     this.terrainCrystals = [];
     if (this.def.terrainShell) this.drawTerrainAsLedges(tileset, this.def.terrainShell, detail && variants ? { detail, variants } : null);
     if (detail && variants) this.addTerrainDetail(detail, variants.base, variants.zones);
+    this.caveMouthPlan = this.def.caveMouths ? this.planCaveMouths() : null;
     this.waterGlints = null;
     if (this.def.waterGlints) this.addWaterGlints(tileset);
     // Sin borde inferior: se puede caer al pozo.
@@ -1974,6 +2002,8 @@ export class LevelScene extends Phaser.Scene {
     );
     // Volumen: Ground y el fondo de tierra, según la profundidad.
     const tintAt = (x: number, y: number) => depthTint(plan.depth[y * width + x], cfg.depthShade);
+    const shade = (this.groundShade = new Uint32Array(width * height));
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) shade[y * width + x] = tintAt(x, y);
     ground.forEachTile((tile) => {
       if (tile.index !== -1) tile.tint = tintAt(tile.x, tile.y);
     });
@@ -2753,8 +2783,155 @@ export class LevelScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * S122: la luz de las bocas de cueva, medida sobre la roca del mapa: qué es aire de cueva (el centro en un rect `Cave`)
+   * y qué de afuera, cuánta luz del día llega a cada celda de aire y a cada esquina de casilla, las bocas y dónde se corta
+   * el fondo de cada rect. Una vez por partida.
+   */
+  private planCaveMouths(): NonNullable<LevelScene['caveMouthPlan']> {
+    const { width, height, tileWidth: tile } = this.map;
+    const ground = this.layers.Ground;
+    const objects = (this.map.getObjectLayer('Objects')?.objects ?? []).filter((o) => objectClass(o) === 'Cave');
+    const units = objects.map((o) => ({ x: o.x ?? 0, y: o.y ?? 0, width: Number(o.width ?? tile), height: Number(o.height ?? tile) }));
+    const inRect = (x: number, y: number) =>
+      units.some((r) => (x + 0.5) * tile >= r.x && (x + 0.5) * tile < r.x + r.width && (y + 0.5) * tile >= r.y && (y + 0.5) * tile < r.y + r.height);
+    const solid = new Uint8Array(width * height);
+    const cave = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        solid[y * width + x] = (ground?.getTileAt(x, y)?.index ?? -1) !== -1 ? 1 : 0;
+        cave[y * width + x] = inRect(x, y) ? 1 : 0;
+      }
+    }
+    const grid: CaveGrid = { width, height, solid: (x, y) => solid[y * width + x] === 1, inCave: (x, y) => cave[y * width + x] === 1 };
+    const cfg = { ...GAMEPLAY.backdrop.caveMouth.light, seed: this.def.caveMouths?.seed ?? 0 };
+    const air = caveAirLight(grid, cfg);
+    const corners = cornerLight(grid, air, cfg);
+    const rects: CaveRect[] = units.map((r) => ({
+      x: Math.round(r.x / tile),
+      y: Math.round(r.y / tile),
+      width: Math.round(r.width / tile),
+      height: Math.round(r.height / tile),
+    }));
+    const crops = caveCropEdges(grid, rects, tile, GAMEPLAY.backdrop.caveMouth.cropInset);
+    return { grid, air, corners, mouths: findMouths(grid), rects: units.map((r, i) => ({ ...r, crop: crops[i] })) };
+  }
+
+  /**
+   * S122: la roca se tiñe por la luz de cada esquina (de `caveRockTint` a la luz de afuera, con el oscurecido de S109),
+   * en Ground, el fondo de tierra y las calcomanías; en cada boca, el marco del fondo, la luz sobre el fondo de cueva y
+   * el arco. Después de los objetos (los rect `Cave` ya están) y antes de la franja de las fogatas.
+   */
+  private lightCaveMouths(): void {
+    const plan = this.caveMouthPlan;
+    if (!plan) return;
+    const cfg = GAMEPLAY.backdrop.caveMouth;
+    const { width, height, tileWidth: tile } = this.map;
+    const cw = width + 1;
+    const caveTint = GAMEPLAY.backdrop.caveRockTint;
+    const crystalTint = GAMEPLAY.backdrop.terrainDetail.crystalCaveTint;
+    const crystals = new Set(this.terrainCrystals.map((c) => c.y * width + c.x));
+    const layers: [string, Phaser.Tilemaps.TilemapLayer | null | undefined][] = [
+      ['Ground', this.layers.Ground],
+      ['earth', this.earth],
+      ['TerrainDetail', this.terrainDetailLayer],
+    ];
+    const tints = layers.map(([, layer]) => (layer ? new CornerTints(width, height) : null));
+    const l = [0, 0, 0, 0];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        l[0] = plan.corners[y * cw + x];
+        l[1] = plan.corners[y * cw + x + 1];
+        l[2] = plan.corners[(y + 1) * cw + x];
+        l[3] = plan.corners[(y + 1) * cw + x + 1];
+        const lit = l[0] >= 0.999 && l[1] >= 0.999 && l[2] >= 0.999 && l[3] >= 0.999;
+        if (lit && !plan.grid.inCave(x, y)) continue;
+        const i = y * width + x;
+        const solid = plan.grid.solid(x, y);
+        const shade = solid ? (this.groundShade?.[i] ?? 0xffffff) : 0xffffff;
+        layers.forEach(([name, layer], k) => {
+          const t = layer?.getTileAt(x, y);
+          if (!t || t.index === -1) return;
+          // Las vetas de cristal, con su tinte de cueva (brillan como los de la cueva).
+          const dark = name === 'TerrainDetail' && crystals.has(i) ? crystalTint : caveTint;
+          const c = l.map((v) => mixColor(dark, shade, v));
+          t.tint = mixColor(dark, shade, (l[0] + l[1] + l[2] + l[3]) / 4);
+          if (c[0] !== c[1] || c[0] !== c[2] || c[0] !== c[3]) tints[k]!.set(x, y, c[0], c[1], c[2], c[3]);
+          else t.tint = c[0];
+        });
+      }
+    }
+    layers.forEach(([name, layer], k) => {
+      const ct = tints[k];
+      if (!layer || !ct || ct.count === 0) return;
+      if (useCornerTints(this, layer, ct)) this.caveMouthTinted[name] = ct.count;
+    });
+    // Cada boca: el marco (fondo), la luz (fondo, modo pantalla) y el arco (delante del terreno).
+    const seed = this.def.caveMouths?.seed ?? 0;
+    const objects = this.map.getObjectLayer('Objects')?.objects ?? [];
+    // Lo que ya cuelga (la liana que se corta, las raíces y estalactitas de utilería): el arco no pone nada encima.
+    const keepClear: [number, number][] = [];
+    for (const o of objects) {
+      const cls = objectClass(o);
+      if (cls === 'Breakable') keepClear.push([(o.x ?? 0) - tile / 2, (o.x ?? 0) + Number(o.width ?? tile) + tile / 2]);
+      const art = cls === 'Prop' ? String(objectProp(o, 'art') ?? '') : '';
+      if (/ceiling_roots|stalactites/.test(art)) keepClear.push([(o.x ?? 0) - 2 * tile, (o.x ?? 0) + 2 * tile]);
+    }
+    const glowColor = Phaser.Display.Color.HexStringToColor(cfg.glow.color).color;
+    const light = { at: (x: number, y: number) => lightAt(plan.corners, width, height, tile, x, y), dark: caveTint };
+    plan.mouths.forEach((m, k) => {
+      const key = (part: string) => `cave_mouth_${this.def.id}_${k}_${part}`;
+      // El fondo de cueva llega al borde dentado de la boca: tramos que siguen al recorte de su rect.
+      const inside = m.cave === 'left' ? m.edge - 1 : m.edge;
+      const rect = plan.rects.find((r) => inside * tile >= r.x && inside * tile < r.x + r.width && m.top * tile >= r.y && m.top * tile < r.y + r.height);
+      if (rect) {
+        const crop = m.cave === 'left' ? rect.crop.right : rect.crop.left;
+        for (const band of mouthBands(m, tile, cfg.edge, seed * 7 + k, crop)) this.backdrop.addCaveBand(band);
+      }
+      const rim = paintMouthRim(m, tile, cfg.edge, cfg.palette, seed * 7 + k, light);
+      this.uploadPixels(key('rim'), rim.px);
+      this.caveMouthParts.push(this.add.image(rim.x, rim.y, key('rim')).setOrigin(0).setDepth(GAMEPLAY.backdrop.depth + cfg.edge.depth));
+      const glow = mouthGlowPixels(plan.grid, plan.air, m, tile, cfg.edge, seed * 7 + k, cfg.light.reach, glowColor, cfg.glow.strength, cfg.glow.res);
+      if (this.uploadPixels(key('glow'), glow.px)) this.textures.get(key('glow')).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.caveMouthParts.push(
+        this.add
+          .image(glow.x, glow.y, key('glow'))
+          .setOrigin(0)
+          .setScale(glow.res)
+          .setBlendMode(Phaser.BlendModes.SCREEN)
+          .setDepth(GAMEPLAY.backdrop.depth + cfg.glow.depth),
+      );
+      const arch = paintMouthArch(plan.grid, m, tile, cfg.arch, cfg.palette, seed * 13 + k, light, keepClear);
+      this.uploadPixels(key('arch'), arch.px);
+      const archImg = this.add.image(arch.x, arch.y, key('arch')).setOrigin(0).setScale(1 / arch.detail).setDepth(cfg.arch.depth);
+      // Justo encima del terreno (y de sus calcomanías): los props, los enemigos y Kerana, creados antes o después, encima.
+      const below = (this.terrainDetailLayer ?? this.layers.Ground) as unknown as Phaser.GameObjects.GameObject | undefined;
+      if (below) this.children.moveAbove(archImg, below);
+      this.caveMouthParts.push(archImg);
+    });
+  }
+
+  /** Sube píxeles como textura (una vez por clave: el dibujo es siempre el mismo). */
+  private uploadPixels(key: string, px: Pixels): boolean {
+    if (this.textures.exists(key)) return true;
+    const tex = this.textures.createCanvas(key, px.width, px.height);
+    if (!tex) return false;
+    const img = tex.context.createImageData(px.width, px.height);
+    img.data.set(px.data);
+    tex.context.putImageData(img, 0, 0);
+    tex.refresh();
+    return true;
+  }
+
   /** Zona de cueva: el fondo de cueva (LevelBackdrop) y la roca oscura (GAMEPLAY.backdrop.caveRockTint). */
   private addCave(x: number, y: number, width: number, height: number): void {
+    // S122: con bocas, el fondo se corta dentro de la roca y los tintes los pone `lightCaveMouths` (por la luz, no por el rect).
+    const plan = this.caveMouthPlan;
+    if (plan) {
+      const r = plan.rects.find((c) => c.x === x && c.y === y && c.width === width && c.height === height);
+      this.backdrop.addCave({ x, y, width, height }, r?.crop);
+      return;
+    }
     this.backdrop.addCave({ x, y, width, height });
     const tile = this.map.tileWidth;
     const tx = Math.floor(x / tile);

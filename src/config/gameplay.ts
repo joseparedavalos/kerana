@@ -2920,6 +2920,92 @@ export const GAMEPLAY = {
      */
     caveRockTint: 0x343a58,
     /**
+     * S122: las bocas de cueva (`caveMouths` en levels.ts, solo l1). La luz del día entra unos tiles por el aire de la
+     * cueva y se reparte en la roca de alrededor: el tinte de cada esquina de casilla va de `caveRockTint` (luz 0, la
+     * cueva de antes) al de afuera (luz 1). En el fondo, un marco de roca dentado tapa el corte del fondo de cueva en la
+     * abertura y una luz suave (modo pantalla) aclara el fondo cerca de la boca; adelante, el arco con dientes, raíces y
+     * lianas. Sin el degradado de `caveEdgeWidth`.
+     */
+    caveMouth: {
+      light: {
+        /** Tiles de aire (por el camino desde afuera) con la luz entera y hasta donde se apaga. */
+        full: 1,
+        reach: 7,
+        /**
+         * Cuánto se reparte la luz del aire en la roca (tiles) y cuánto crece con la distancia al aire: una esquina
+         * siempre ve aire de varios lados (con menos, la luz salta entre dos vecinas).
+         */
+        sigma: 2.5,
+        sigmaGrow: 0.5,
+        /**
+         * En la roca honda, cuánto inclina la balanza de qué lado del borde de los rect `Cave` está (por tile de distancia
+         * al aire), medido difuminado en `priorBlur` × esa distancia: la roca de afuera, lejos del aire, sigue como afuera.
+         */
+        prior: 0.2,
+        priorBlur: 0.6,
+        /** Ruido suave en la transición: amplitud (0-1) y período (tiles). */
+        noise: 0.7,
+        noiseScale: 6,
+      },
+      /** Unidades que el corte del fondo de cueva se mete en la roca del borde (las muescas muestran su lado). */
+      cropInset: 2,
+      /** La luz sobre el fondo de cueva: color, fuerza (0-1) y profundidad sobre el fondo (`depth`). */
+      glow: { color: '#f0b9b0', strength: 0.2, depth: 0.6, res: 2 },
+      /**
+       * El borde de la boca en el fondo: hasta dónde se ve el fondo de cueva más allá del borde (unidades; dentado, más
+       * abierto bajo la ceja y sobre las piedras), en tramos horizontales del mismo recorte, y un filo oscuro fino.
+       */
+      edge: {
+        outMin: 2,
+        outJag: 2,
+        outTop: 6,
+        outBottom: 7,
+        endSpan: 0.3,
+        stepMin: 2,
+        stepMax: 5,
+        wallIn: 4,
+        rim: 2,
+        /** Profundidad del filo sobre el fondo (`depth`): encima de la luz y de la vida de la cueva, detrás de la tierra. */
+        depth: 0.7,
+      },
+      arch: {
+        faceHigh: 44,
+        faceOut: 4,
+        browOut: 5,
+        cover: 3,
+        browIn: 18,
+        browDown: 12,
+        browUp: 14,
+        teethReach: 34,
+        teethWidthMin: 3,
+        teethWidthMax: 6,
+        teethLongMax: 9,
+        teethShortMax: 3,
+        stones: 3,
+        stoneOut: 9,
+        roots: 3,
+        rootFrom: 3,
+        rootTo: 14,
+        rootLongMin: 9,
+        rootLongMax: 20,
+        lianas: 3,
+        lianaFrom: -2,
+        lianaTo: 4,
+        lianaLongMin: 14,
+        lianaLongMax: 30,
+        pad: 2,
+        /** Delante del terreno (justo después de las calcomanías) y detrás de Kerana, de los enemigos y de los props. */
+        depth: 0,
+      },
+      /** La paleta del cerro (tools/lib/cerro-art.mjs). */
+      palette: {
+        rock: ['#1f2230', '#363748', '#4b4b60', '#615f78', '#7b7892', '#9a91ad'],
+        glow: ['#8f7f9b', '#b39fb5', '#d4b3c0'],
+        moss: ['#1b2b26', '#2a4130', '#3d5b37', '#55753f', '#738f48', '#98ab58'],
+        soil: ['#22191b', '#3a2a27', '#574034', '#75573f', '#94744f'],
+      },
+    },
+    /**
      * Fondo de tierra (S68, S69, S71; `earthBackdrop: true` en levels.ts): dentro de la tierra maciza, detrás de la
      * repisa, va la baldosa del suelo rodeado por los cuatro lados (`fillTile`, la casilla 15 del autotile), sin tinte,
      * sin giro y en la grilla del terreno: no se distingue de la tierra de alrededor y no se ve el cielo.
