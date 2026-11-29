@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kerana</string>
+    <string name="title_activity_main">Kerana</string>
+    <string name="package_name">com.joseparedes.kerana</string>
+    <string name="custom_url_scheme">com.joseparedes.kerana</string>
+</resources>
