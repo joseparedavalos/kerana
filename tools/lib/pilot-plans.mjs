@@ -20,8 +20,11 @@ function chain(...parts) {
 // teju'i y el hongo de x 177. Ruta alta: se deja caer al hoyo, rebota y va por las repisas de la fila 8.
 // S85: después del fuego de la cima, la quebrada (x 187-226): un salto simple por plataforma y la móvil del final.
 // La cueva, la antesala y la arena se corrieron 40 tiles.
+// S125: la salida de la cueva inicial (x 41) es una reja que abre la piedra del nicho (x 39): desde el inicio, el
+// recorrido entero es L1_CHIPAS, que resuelve el acertijo; L1_COMMON solo sirve desde más allá de la cueva (L1_HIGH,
+// desde el fuego de x 101).
 const L1_COMMON = {
-  // Piedra de la reja (x 91) y la de la balsa (x 117). La temporizada de la cueva (x 27) es opcional.
+  // Piedra de la reja (x 91) y la de la balsa (x 117). Las de la cueva inicial (x 27 y x 39), en L1_CHIPAS.
   hitSwitches: [
     [91, 8],
     [117, 8],
@@ -72,9 +75,12 @@ export const L1_HIGH = { ...L1_COMMON, noGapJump: [...L1_COMMON.noGapJump, [143,
 // doble a la repisa y al nicho (si la reja se cerró, la piedra de adentro la abre), y vuelta por la punta izquierda de
 // la repisa. B: la ruta alta (L1_HIGH). C: en la galería 2, la onda a través de la roca enciende la piedra de la
 // cámara; el ascensor baja, se entra a la cámara por la reja y salto doble a la repisa de la chipa.
+// S125: el tramo A es el acertijo de la salida: la piedra de adentro (x 39) abre la reja de x 41 para siempre y la del
+// nicho otros 5 s; Kerana sale del nicho, baja y cruza la reja de la salida (antes cortaba la liana de x 41).
 export const L1_CHIPAS = {
   ...L1_HIGH,
   hitSwitches: [...L1_COMMON.hitSwitches, [27, 11], [39, 5]],
+  splits: [['salida de la cueva x 42', 42], ...L1_HIGH.splits],
   steps: [
     // La piedra se golpea volviendo desde la derecha: bajando del bloque, Kerana cae ya pasada (en el aire no golpea).
     { run: 1, untilX: 29.5 },
