@@ -53,6 +53,11 @@ export interface EnemyDef {
   clock?: boolean;
   /** Humano (payesero, S62): al purificarse no hay chispas; humo, destello cálido y se desvanece. */
   human?: boolean;
+  /**
+   * La variante fuerte (payesero de l7 e Yvága, S124): mismo id, dibujo y vida; los tiempos, el payé, el daño y el
+   * brillo del mbaraka, en GAMEPLAY.payesero.strong. La elige el nivel (`strongPayesero`), no el mapa.
+   */
+  strong?: boolean;
   /** Solo recibe daño iluminado (póra, N7; GDD §5.3). */
   needsLight?: boolean;
 
@@ -401,6 +406,20 @@ export const ENEMIES: Record<string, EnemyDef> = {
     glowEyes: true,
   },
 };
+
+/** El payesero fuerte (S124): el mismo de l1 y l2 con la carga y la espera de GAMEPLAY.payesero.strong. */
+export const PAYESERO_STRONG: EnemyDef = {
+  ...ENEMIES.payesero,
+  strong: true,
+  telegraphMs: GAMEPLAY.payesero.strong.chargeMs,
+  cooldownMs: GAMEPLAY.payesero.strong.cooldownMs,
+};
+
+/** La definición de un enemigo en un nivel: en los de `strongPayesero` (l7 e Yvága), el payesero es el fuerte. */
+export function levelEnemyDef(kind: string, level: { strongPayesero?: boolean }): EnemyDef {
+  const def = getEnemyDef(kind);
+  return def === ENEMIES.payesero && level.strongPayesero ? PAYESERO_STRONG : def;
+}
 
 export function getEnemyDef(kind: string): EnemyDef {
   const def = ENEMIES[kind];

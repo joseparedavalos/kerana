@@ -8,6 +8,7 @@ import { DEBUG } from '../config/debug';
 import { FONT_FAMILY } from '../config/fonts';
 import { GAMEPLAY } from '../config/gameplay';
 import { liberationDialogue } from '../data/dialogues';
+import { levelEnemyDef } from '../data/enemies';
 import { getLevel, WORLD_LEVELS } from '../data/levels';
 import { bossTrack, levelTrack, liberationTrack } from '../data/music';
 import { endingSlides } from '../data/story';
@@ -2165,7 +2166,8 @@ export class LevelScene extends Phaser.Scene {
             this.cows.push(this.makeCow(x, y, facing, kind === 'vaca_guasu'));
             break;
           }
-          const enemy = createEnemy(this, kind, x, y, facing);
+          // S124: en l7 e Yvága el payesero es el fuerte (`strongPayesero` en levels.ts).
+          const enemy = createEnemy(this, levelEnemyDef(kind, this.def), x, y, facing);
           // El ñakurutu y el karakara solo pican con el camino libre (S24): les frena el suelo y las plataformas.
           if (enemy instanceof Diver) {
             enemy.solidAt = (px, py) => this.isSolidAt(px, py);

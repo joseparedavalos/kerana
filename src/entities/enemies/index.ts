@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { getEnemyDef } from '../../data/enemies';
+import { getEnemyDef, type EnemyDef } from '../../data/enemies';
 import { Caster } from './Caster';
 import { Charger } from './Charger';
 import { Diver } from './Diver';
@@ -13,9 +13,12 @@ import { Swarm } from './Swarm';
 import { Thrower } from './Thrower';
 import { Walker } from './Walker';
 
-/** `oneShot`: enjambre llamado por un jefe (persigue enseguida y desaparece al dispersarse). */
-export function createEnemy(scene: Phaser.Scene, kind: string, x: number, y: number, facing: 1 | -1, oneShot = false): EnemyBase {
-  const def = getEnemyDef(kind);
+/**
+ * `kind`: el id del enemigo o su definición ya elegida (el payesero fuerte de l7 e Yvága, S124: `levelEnemyDef`).
+ * `oneShot`: enjambre llamado por un jefe (persigue enseguida y desaparece al dispersarse).
+ */
+export function createEnemy(scene: Phaser.Scene, kind: string | EnemyDef, x: number, y: number, facing: 1 | -1, oneShot = false): EnemyBase {
+  const def = typeof kind === 'string' ? getEnemyDef(kind) : kind;
   switch (def.archetype) {
     case 'swarm':
       return new Swarm(scene, x, y, def, facing, oneShot);

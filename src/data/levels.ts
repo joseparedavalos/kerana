@@ -259,6 +259,8 @@ export const LEVELS: Partial<Record<LevelId, LevelDef>> = {
     boss: 'luison',
     gift: null,
     dark: true,
+    // S124: el payesero del patio es el fuerte.
+    strongPayesero: true,
     mapNode: { x: -57.63, y: -25.28 },
   },
   // Yvága, el cielo (GDD §7): la subida (S92), un nivel vertical de siete tramos, y arriba la arena de Tau. Se llega
@@ -284,6 +286,8 @@ export const LEVELS: Partial<Record<LevelId, LevelDef>> = {
     boss: 'tau',
     gift: null,
     finale: true,
+    // S124: los tres payeseros de la subida son el fuerte.
+    strongPayesero: true,
     mapNode: { x: -57.63, y: -25.28 },
   },
 };
