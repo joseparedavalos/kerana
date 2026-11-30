@@ -3,7 +3,7 @@ import { artOrPlaceholder, hasArt } from '../assets/art';
 import { addProp, propLook, propNames } from '../assets/propArt';
 import { layoutShowcase } from '../assets/propLayout';
 import { addPindoArt } from '../assets/pindoArt';
-import { ART_DETAIL, PLAYER_KEY, PROP_ATLASES, terrainDetailKey, terrainDetailLayoutKey, TILESET_COLUMNS, TILESET_ROWS, tilesetKey } from '../assets/manifest';
+import { ART_DETAIL, PLATFORM_TILES, PLAYER_KEY, PROP_ATLASES, terrainDetailKey, terrainDetailLayoutKey, TILESET_COLUMNS, TILESET_ROWS, tilesetKey } from '../assets/manifest';
 import { DEBUG } from '../config/debug';
 import { FONT_FAMILY } from '../config/fonts';
 import { GAMEPLAY } from '../config/gameplay';
@@ -1887,12 +1887,18 @@ export class LevelScene extends Phaser.Scene {
 
   /**
    * S118: el aspecto propio de la plataforma móvil del bioma (`GAMEPLAY.mover.looks`; en Yvága, la losa de piedra de la
-   * hoja de detalle con su brillo). Sin entrada para el bioma o sin la hoja, undefined: las casillas 16 a 18 de siempre.
+   * hoja de detalle con su brillo; S126, en la selva, el tablón entero del tileset). Sin entrada para el bioma o sin la
+   * hoja, undefined: las casillas 16 a 18 de siempre, en 6 filas.
    */
   private moverArt(): MoverArt | undefined {
     const look = (GAMEPLAY.mover.looks as Partial<Record<string, MoverLook>>)[this.def.biome];
-    const pieces = this.terrainDetail?.layout.mover;
-    if (!look || !pieces || !this.terrainDetail) return undefined;
+    if (!look || !this.terrainDetail) return undefined;
+    // S126: las casillas 16 a 18 de la textura combinada (son las del tileset), con todas sus filas de arte.
+    if (look.source === 'tileset') {
+      return { texture: this.terrainDetail.key, pieces: PLATFORM_TILES, look, flashes: () => SaveManager.current.settings.flashes };
+    }
+    const pieces = this.terrainDetail.layout.mover;
+    if (!pieces) return undefined;
     const first = TILESET_COLUMNS * TILESET_ROWS;
     return {
       texture: this.terrainDetail.key,

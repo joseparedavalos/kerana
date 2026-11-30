@@ -161,7 +161,7 @@ export class Mover implements SwitchTarget {
   /** Avanza, se mueve y lleva a los cuerpos de `bodies` que viajan encima. */
   update(deltaMs: number, bodies: readonly Phaser.Physics.Arcade.Body[]): void {
     if (this.glow && this.art) {
-      const { breathMs, breath } = this.art.look;
+      const { breathMs = 1, breath = 0 } = this.art.look;
       const k = this.art.flashes() ? 0.5 + 0.5 * Math.sin((this.glow.scene.time.now / breathMs) * Math.PI * 2 + this.zone.x * 0.05) : 1;
       this.glow.setAlpha(1 - breath * (1 - k));
     }

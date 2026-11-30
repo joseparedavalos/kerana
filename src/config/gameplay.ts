@@ -1614,6 +1614,14 @@ export const GAMEPLAY = {
         breathMs: 2600,
         breath: 0.35,
       },
+      /**
+       * S126: selva (l5): el tablón de las casillas 16 a 18 entero (12 filas: musgo, tablón, canto y raicillas), como la
+       * fija de un solo sentido. Con 6 filas perdía el canto y las raicillas y repetía la fila 6 oscurecida.
+       */
+      selva: {
+        source: 'tileset' as const,
+        artRows: 12,
+      },
     },
   },
 

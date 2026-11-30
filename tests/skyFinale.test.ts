@@ -25,7 +25,15 @@ describe('la losa móvil del cielo (S118)', () => {
     expect(platformPieces(48, 16)).toEqual([PLATFORM_TILES.left, PLATFORM_TILES.center, PLATFORM_TILES.right]);
     expect(platformPieces(48, 16, { left: 113, center: 114, right: 115 })).toEqual([113, 114, 115]);
     expect(platformPieces(16, 16, { left: 113, center: 114, right: 115 })).toEqual([114]);
-    expect(Object.keys(GAMEPLAY.mover.looks)).toEqual(['cielo']);
+    expect(Object.keys(GAMEPLAY.mover.looks)).toEqual(['cielo', 'selva']);
+  });
+
+  it('S126: la móvil de la selva usa el tablón del tileset entero (12 filas), como la fija, sin brillo', () => {
+    const selva = GAMEPLAY.mover.looks.selva;
+    expect(selva.source).toBe('tileset');
+    expect(selva.artRows).toBe(12);
+    expect(selva.artRows).toBeGreaterThanOrEqual(GAMEPLAY.mover.thickness);
+    expect('glow' in selva).toBe(false);
   });
 
   it('el brillo de abajo: más ancho que la losa, denso arriba al centro y transparente en el borde', () => {
