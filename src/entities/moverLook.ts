@@ -33,16 +33,17 @@ export interface MoverGlowLook {
 
 /**
  * S118: el aspecto por bioma de la plataforma móvil. `source: 'detail'`: las piezas vienen de la hoja de detalle del
- * nivel (`mover` en su JSON); `artRows`, cuántas filas de arte tienen (la losa del cielo es más alta que el cuerpo);
+ * nivel (`mover` en su JSON); S126: `source: 'tileset'`, las casillas 16 a 18 del tileset enteras, como la fija.
+ * `artRows`, cuántas filas de arte tienen (la losa del cielo y el tablón de la selva son más altos que el cuerpo);
  * `glow`, un brillo debajo. Un bioma sin entrada se ve como siempre (S57).
  */
 export interface MoverLook {
-  source: 'detail';
+  source: 'detail' | 'tileset';
   artRows: number;
   glow?: MoverGlowLook;
-  /** Respiración del brillo: período (ms) y cuánto baja el alfa (0..1). Con «Destellos» apagado, quieto. */
-  breathMs: number;
-  breath: number;
+  /** Respiración del brillo (solo con `glow`): período (ms) y cuánto baja el alfa (0..1). Con «Destellos» apagado, quieto. */
+  breathMs?: number;
+  breath?: number;
 }
 
 /**
