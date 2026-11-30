@@ -773,6 +773,8 @@ export class LevelScene extends Phaser.Scene {
     this.chase?.reset();
     this.player.respawnAt(this.checkpointPos.x, this.checkpointPos.y);
     this.cameraCtl.snap();
+    // S127: la vida no cambia aquí, pero el marcador se resincroniza igual al volver al fuego.
+    this.emitHearts();
   }
 
   /**
@@ -2618,6 +2620,13 @@ export class LevelScene extends Phaser.Scene {
     if (SaveManager.current.settings.flashes) this.cameras.main.flash(300, 0, 0, 0);
     this.player.koRespawn(this.checkpointPos.x, this.checkpointPos.y);
     this.cameraCtl.snap();
+    // S127: la vida vuelve completa sin golpe ni curación; sin este aviso el marcador quedaba en 0.
+    this.emitHearts();
+  }
+
+  /** Avisa a UIScene la vida actual de Kerana. */
+  private emitHearts(): void {
+    EventBus.emit(GameEvents.heartsChanged, this.player.health.current, this.player.health.max);
   }
 
   private updateEnemies(deltaMs: number): void {

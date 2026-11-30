@@ -3182,10 +3182,30 @@ async function main() {
           hearts: d.player.health.current,
           max: d.player.health.max,
           visible: view.contains(b.center.x, b.center.y),
+          // S127: lo que muestra el marcador (corazones llenos visibles en UIScene).
+          shown: (() => {
+            const ui = d.scene.scene.get('UI');
+            return ui.hearts.filter((img) => img.visible && img.texture.key === ui.heartFull.key).length;
+          })(),
         };
       });
     const koStart = await koState();
     check(koStart.feet === 23 && koStart.x < 4 && !koStart.fighting, `Yvága con ?boss=1: Kerana empieza en la antesala (${JSON.stringify(koStart)})`);
+    // S127: sin corazones fuera de la pelea, el marcador vuelve lleno sin otro golpe.
+    let koHit = false;
+    for (let t = 0; t < 3000 && !koHit; t += 300) {
+      koHit = await tauKo.evaluate(() => {
+        const d = window.__KERANA_DEBUG__;
+        return d.scene.hurtPlayer(d.player.x + 10, 99);
+      });
+      if (!koHit) await sleep(300);
+    }
+    await sleep(600);
+    const koAnte = await koState();
+    check(
+      koHit && koAnte.hearts === koAnte.max && koAnte.shown === koAnte.max,
+      `Yvága: al caer en la antesala, el marcador muestra la vida completa sin otro golpe (${JSON.stringify(koAnte)})`,
+    );
     await walkIntoArena(tauKo, 8000);
     const koFight = await koState();
     // Sin corazones por el camino de siempre (hurtPlayer → koRespawn); si justo es invulnerable, se repite.
@@ -3199,8 +3219,8 @@ async function main() {
     await sleep(600);
     const koBack = await koState();
     check(
-      koFight.fighting && !koBack.fighting && koBack.feet === 23 && Math.abs(koBack.x - 2.5) <= 0.6 && koBack.hearts === koBack.max && koBack.visible,
-      `Yvága: al caer contra Tau, Kerana vuelve al fuego de la antesala con la vida completa y a la vista (${JSON.stringify(koBack)})`,
+      koFight.fighting && !koBack.fighting && koBack.feet === 23 && Math.abs(koBack.x - 2.5) <= 0.6 && koBack.hearts === koBack.max && koBack.shown === koBack.max && koBack.visible,
+      `Yvága: al caer contra Tau, Kerana vuelve al fuego de la antesala con la vida completa (también en el marcador) y a la vista (${JSON.stringify(koBack)})`,
     );
     await walkIntoArena(tauKo, 8000);
     check((await koState()).fighting, 'Yvága: después de caer, la pelea empieza de nuevo al volver a entrar');
