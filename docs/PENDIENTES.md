@@ -1,7 +1,7 @@
 # Pendientes para publicar
 
 El plan completo está en [docs/SESIONES.md](SESIONES.md).
-Revisado el 30 de noviembre de 2026 en S126, contra lo que ya está en `main` hasta S125.
+Revisado el 30 de noviembre de 2026 en S127, contra lo que ya está en `main` hasta S126.
 
 Primero itch.io, gratis y en navegador. Después Google Play, con el feedback de itch.io. Steam más adelante (S34 y S35, 16 de octubre).
 
@@ -119,6 +119,7 @@ Primero itch.io, gratis y en navegador. Después Google Play, con el feedback de
 - El payesero de l7 y los tres de Yvága son el fuerte (S124; `strongPayesero` en `levels.ts`): carga en 0,5 s y espera 1,6 (el común, 0,9 y 2,4), su payé es 1,6 veces más grande (el dibujo y el radio que lastima), de un violeta más intenso, y quita 2 corazones. Se lo reconoce antes de que ataque: su mbaraka brilla y late, y al cargar crece y late más rápido; el aura también es más fuerte. Lleva 3 payé en el aire (el común, 2). Vida y tajos, los de S123 (3). Los cuatro de l1 y el de l2 quedan como estaban, y ninguno se movió de lugar.
 - La cueva inicial de l1 se sale con un acertijo (S125): la salida (x 41) es una reja, ya no una liana. La piedra de abajo abre por 5 s la reja del nicho de arriba; adentro, la otra piedra abre la salida para siempre y vuelve a abrir el nicho 5 s para bajar. El cartel junto a la piedra de abajo dice «{attack}: abrir». No hay otro camino para salir.
 - Las plataformas móviles de l5 se ven como las fijas (S126): el tablón de la selva entero, con musgo, canto y raicillas, en lugar de una barra marrón lisa. Mismo cuerpo, recorrido y velocidad.
+- Al caer sin corazones, el marcador vuelve lleno con Kerana en el fuego (S127), también en la pelea de un jefe. Antes quedaba en 0 hasta el próximo golpe.
 
 ## Ahora
 
