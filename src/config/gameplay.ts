@@ -1981,6 +1981,25 @@ export const GAMEPLAY = {
     branchHeight: 6,
     crumbleShakePx: 1,
     crumbleFallPx: 40,
+    /**
+     * S128: la rama dibujada en pixel art (`crumblePaint.ts`), solo en estos biomas (los demás siguen con el rectángulo).
+     * El dibujo mide `rows` de alto desde el tope de la colisión y crece hacia abajo: la colisión sigue de `branchHeight`.
+     */
+    branchArt: {
+      biomes: ['selva'] as readonly string[],
+      rows: 10,
+      /** Progreso del aviso (0 al pisarla, 1 al quebrarse) en que se abre cada tanda de grietas (tres dibujos). */
+      crackSteps: [0, 0.35, 0.7],
+      /** Las dos mitades al partirse: cuánto duran cayendo (ms), cuánto giran (grados) y cuánto se separan (px). */
+      halfFallMs: 450,
+      halfSpinDeg: 26,
+      halfDriftPx: 7,
+      /** Astillas (solo con «Destellos»): cuántas, cuánto se abren a los lados y caen (px) y cuánto duran (ms). */
+      chips: 6,
+      chipSpreadPx: 16,
+      chipFallPx: 34,
+      chipMs: 520,
+    },
   },
 
   hurt: {

@@ -2155,6 +2155,7 @@ async function main() {
         gates: s.gates.length,
         bouncers: kinds,
         crumbles: s.crumbles.length,
+        crumbleArt: s.crumbles.every((c) => c.art && !c.branch.visible && c.branch.body.width === 48 && c.branch.body.height === 6),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
         checkpoints: s.checkpoints.length,
@@ -2176,6 +2177,7 @@ async function main() {
         l5Info.bouncers.once === L5_COUNTS.once &&
         l5Info.bouncers.sleep === L5_COUNTS.sleep &&
         l5Info.crumbles === L5_COUNTS.crumbles &&
+        l5Info.crumbleArt &&
         l5Info.rocks === L5_COUNTS.rocks &&
         l5Info.brittle === L5_COUNTS.brittle &&
         l5Info.checkpoints === 4 &&
@@ -2487,6 +2489,7 @@ async function main() {
         gates: s.gates.length,
         bouncers: kinds,
         crumbles: s.crumbles.length,
+        crumbleArt: s.crumbles.some((c) => c.art),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
         checkpoints: s.checkpoints.length,
@@ -2511,6 +2514,7 @@ async function main() {
         l6Info.bouncers.once === L6_COUNTS.once &&
         l6Info.bouncers.sleep === L6_COUNTS.sleep &&
         l6Info.crumbles === L6_COUNTS.crumbles &&
+        !l6Info.crumbleArt &&
         l6Info.rocks === L6_COUNTS.rocks &&
         l6Info.brittle === L6_COUNTS.brittle &&
         l6Info.checkpoints === 4 &&
