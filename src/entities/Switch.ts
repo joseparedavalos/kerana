@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { hasArt } from '../assets/art';
 import { ART_DETAIL } from '../assets/manifest';
 import { GAMEPLAY } from '../config/gameplay';
-import { SwitchMotor, type SwitchState } from './SwitchMotor';
+import { shownState, SwitchMotor, type SwitchLink, type SwitchState } from './SwitchMotor';
 
 const CFG = GAMEPLAY.switches;
 /** S58: arte de raw/piezas/interruptor.jpg, una piedra con un ñandutí sobre un poste (apagada y encendida). */
@@ -13,8 +13,10 @@ const ART_STONE_ROW = 10;
 
 // Disparador (S18): piedra que se enciende con el sable o con la onda de luz del tajo cargado.
 // Apagada: gris azulada. Encendida: dorada con brillo. A punto de apagarse: parpadea.
+// S125: puede manejar dos objetivos, cada uno con su tiempo (un motor por objetivo; el golpe enciende los dos).
 export class Switch {
-  readonly motor: SwitchMotor;
+  /** Cada objetivo con su lógica; el primero es el de `target`. */
+  readonly links: readonly { targetId: string; motor: SwitchMotor }[];
   /** Tile que ocupa: lo que tiene que tocar el sable o la luz. */
   readonly zone: Phaser.Geom.Rectangle;
   private readonly stone?: Phaser.GameObjects.Rectangle;
@@ -23,15 +25,16 @@ export class Switch {
   private blinkMs = 0;
   /** Último disparo de la onda que la tocó (cada onda cuenta una vez). */
   lastWaveShot = -1;
+  private readonly motors: readonly SwitchMotor[];
 
   constructor(
     scene: Phaser.Scene,
     tile: Phaser.Geom.Rectangle,
-    readonly targetId: string,
-    timerMs: number,
+    links: readonly SwitchLink[],
   ) {
     this.zone = tile;
-    this.motor = new SwitchMotor({ timerMs, warnMs: CFG.warnMs });
+    this.links = links.map((l) => ({ targetId: l.targetId, motor: new SwitchMotor({ timerMs: l.timerMs, warnMs: CFG.warnMs }) }));
+    this.motors = this.links.map((l) => l.motor);
     const cx = tile.centerX;
     if (hasArt(scene, ART_OFF) && hasArt(scene, ART_ON)) {
       this.art = scene.add.image(cx, tile.bottom, ART_OFF).setOrigin(0.5, 1).setScale(1 / ART_DETAIL).setDepth(3);
@@ -48,14 +51,21 @@ export class Switch {
     this.applyState('off');
   }
 
-  get state(): SwitchState {
-    return this.motor.state;
+  /** La lógica del primer objetivo (la de `target`). */
+  get motor(): SwitchMotor {
+    return this.motors[0]!;
   }
 
-  /** Golpe del sable o de la luz. Devuelve true si cambió de estado (para el sonido). */
+  /** Lo que muestra la piedra: avisa si un objetivo está por apagarse; encendida si alguno lo está. */
+  get state(): SwitchState {
+    return shownState(this.motors);
+  }
+
+  /** Golpe del sable o de la luz: enciende todos sus objetivos. Devuelve true si cambió alguno (para el sonido). */
   hit(): boolean {
-    const changed = this.motor.hit();
-    this.applyState(this.motor.state);
+    let changed = false;
+    for (const m of this.motors) changed = m.hit() || changed;
+    this.applyState(this.state);
     if (changed) {
       const target = (this.art ?? this.stone)!;
       const base = target.scale;
@@ -65,8 +75,9 @@ export class Switch {
   }
 
   update(deltaMs: number): void {
-    const before = this.motor.state;
-    const state = this.motor.step(deltaMs);
+    const before = this.state;
+    for (const m of this.motors) m.step(deltaMs);
+    const state = this.state;
     if (state !== before) this.applyState(state);
     if (state === 'closing') {
       // Aviso: parpadea entre encendida y apagada.

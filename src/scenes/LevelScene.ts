@@ -40,7 +40,7 @@ import { Mover, type MoverArt } from '../entities/Mover';
 import type { MoverLook } from '../entities/moverLook';
 import type { MoverMode } from '../entities/MoverMotor';
 import { Switch } from '../entities/Switch';
-import { SwitchBoard, swordStrikes, waveStrikes } from '../entities/SwitchMotor';
+import { SwitchBoard, swordStrikes, switchLinks, waveStrikes } from '../entities/SwitchMotor';
 import { Player } from '../entities/Player';
 import { DashTrail } from '../entities/DashTrail';
 import { Pickup, type PickupKind } from '../entities/pickups/Pickup';
@@ -2340,10 +2340,11 @@ export class LevelScene extends Phaser.Scene {
           break;
         }
         case 'Switch': {
-          const target = String(objectProp(obj, 'target') ?? '');
-          const sw = new Switch(this, new Phaser.Geom.Rectangle(x, y, Number(obj.width ?? 16), Number(obj.height ?? 16)), target, Number(objectProp(obj, 'ms') ?? 0));
+          // S125: uno o dos objetivos, cada uno con su tiempo (`target`/`ms` y `target2`/`ms2`).
+          const links = switchLinks((name) => objectProp(obj, name));
+          const sw = new Switch(this, new Phaser.Geom.Rectangle(x, y, Number(obj.width ?? 16), Number(obj.height ?? 16)), links);
           this.switches.push(sw);
-          this.switchBoard.addSwitch(target, sw.motor);
+          for (const link of sw.links) this.switchBoard.addSwitch(link.targetId, link.motor);
           break;
         }
         case 'Crumble': {
@@ -2872,10 +2873,11 @@ export class LevelScene extends Phaser.Scene {
     const seed = this.def.caveMouths?.seed ?? 0;
     const objects = this.map.getObjectLayer('Objects')?.objects ?? [];
     // Lo que ya cuelga (la liana que se corta, las raíces y estalactitas de utilería): el arco no pone nada encima.
+    // S125: tampoco sobre una reja (la de la salida de la cueva inicial, donde antes iba la liana): tiene que verse entera.
     const keepClear: [number, number][] = [];
     for (const o of objects) {
       const cls = objectClass(o);
-      if (cls === 'Breakable') keepClear.push([(o.x ?? 0) - tile / 2, (o.x ?? 0) + Number(o.width ?? tile) + tile / 2]);
+      if (cls === 'Breakable' || cls === 'Gate') keepClear.push([(o.x ?? 0) - tile / 2, (o.x ?? 0) + Number(o.width ?? tile) + tile / 2]);
       const art = cls === 'Prop' ? String(objectProp(o, 'art') ?? '') : '';
       if (/ceiling_roots|stalactites/.test(art)) keepClear.push([(o.x ?? 0) - 2 * tile, (o.x ?? 0) + 2 * tile]);
     }

@@ -57,6 +57,29 @@ export class SwitchMotor {
   }
 }
 
+/** S125: un objetivo de un Switch y su tiempo (0 = permanente). Un Switch puede tener dos: `target` y `target2`. */
+export interface SwitchLink {
+  targetId: string;
+  timerMs: number;
+}
+
+/** S125: los objetivos de un Switch según sus propiedades del mapa: `target`/`ms` y, si está, `target2`/`ms2`. */
+export function switchLinks(prop: (name: string) => unknown): SwitchLink[] {
+  const links: SwitchLink[] = [{ targetId: String(prop('target') ?? ''), timerMs: Number(prop('ms') ?? 0) }];
+  const second = prop('target2');
+  if (second !== undefined) links.push({ targetId: String(second), timerMs: Number(prop('ms2') ?? 0) });
+  return links;
+}
+
+/**
+ * S125: lo que muestra una piedra con varios objetivos. Avisa si alguno está por apagarse (la reja temporizada se va a
+ * cerrar); si no, encendida si alguno lo está (la permanente la deja encendida para siempre).
+ */
+export function shownState(motors: readonly SwitchMotor[]): SwitchState {
+  if (motors.some((m) => m.state === 'closing')) return 'closing';
+  return motors.some((m) => m.state === 'on') ? 'on' : 'off';
+}
+
 /** Algo que un Switch maneja por id (reja, plataforma móvil). */
 export interface SwitchTarget {
   setPowered(on: boolean): void;

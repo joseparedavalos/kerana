@@ -637,12 +637,16 @@ async function main() {
         bouncers: s.bouncers.map((b) => b.motor.state).join(','),
         // Las ya guardadas (la pluma 0 del paso 1) no se crean: en el mapa más las del HUD son 3.
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
+        // S125: la salida de la cueva inicial es una reja de 4 filas cerrada (x 41, filas 8-11), sin la liana.
+        exit: s.gates.filter((g) => g.zone.x === 41 * 16).map((g) => `${g.zone.y / 16}+${g.zone.height / 16}${g.isOpen ? ' abierta' : ''}`).join(),
+        exitLiana: s.breakables.some((b) => b.zone.x === 41 * 16),
       };
     });
     check(
-      l1Info.movers === 4 && l1Info.gates === 3 && l1Info.switches === 5 && l1Info.bouncers === 'ready,ready,asleep' && l1Info.feathers === 3,
-      `nivel 1: 4 plataformas (S85: la de la quebrada), 3 rejas, 5 piedras (S28: la segunda del nicho de la pluma A), hongos de un uso y dormido, 3 plumas (${JSON.stringify(l1Info)})`,
+      l1Info.movers === 4 && l1Info.gates === 4 && l1Info.switches === 5 && l1Info.bouncers === 'ready,ready,asleep' && l1Info.feathers === 3,
+      `nivel 1: 4 plataformas (S85: la de la quebrada), 4 rejas (S125: la de la salida de la cueva inicial), 5 piedras (S28: la segunda del nicho de la pluma A), hongos de un uso y dormido, 3 plumas (${JSON.stringify(l1Info)})`,
     );
+    check(l1Info.exit === '8+4' && !l1Info.exitLiana, `nivel 1 (S125): la salida de la cueva inicial es una reja cerrada de 4 filas, sin liana (${l1Info.exit}, liana ${l1Info.exitLiana})`);
     await l1Page.evaluate(installPilot, L1_CHIPAS);
     const pilot = (page) => page.evaluate(() => {
       const p = window.__KERANA_PILOT__;
@@ -652,6 +656,9 @@ async function main() {
     for (let t = 0; t < 240000 && !(await pilot(l1Page)).done; t += 500) await sleep(500);
     const run1 = await pilot(l1Page);
     const chipas1 = await chipasState(l1Page);
+    // S125: el piloto salió de la cueva inicial por la reja de x 41, que la piedra del nicho dejó abierta para siempre.
+    const exitOpen = await l1Page.evaluate(() => window.__KERANA_DEBUG__.scene.gates.find((g) => g.zone.x === 41 * 16)?.isOpen);
+    check(run1.splits['salida de la cueva x 42'] !== undefined && exitOpen === true, `nivel 1 (S125): el piloto abre la salida con la piedra del nicho y sale por la reja (${run1.splits['salida de la cueva x 42']} ms, abierta ${exitOpen})`);
     check(run1.done && chipas1.hud === 3 && chipas1.door === 'open', `nivel 1: el piloto junta las tres chipas y la puerta de la ofrenda se abre (${JSON.stringify(chipas1)})`);
     if (chipas1.hud < 3) console.log((await l1Page.evaluate(() => window.__KERANA_PILOT__.log.filter((l) => /^(paso|caída|dash)/.test(l)))).join('\n'));
     check(run1.done && run1.respawns === 0, `nivel 1: Kerana cruza el nivel entero sin caer a un pozo (${JSON.stringify(run1)})`);
@@ -697,6 +704,7 @@ async function main() {
     await l1Back.keyboard.press('KeyX');
     for (let t = 0; t < 3000 && !(await powered('reja_cueva')); t += 50) await sleep(50);
     check(await powered('reja_cueva'), 'nivel 1: el sable enciende la piedra temporizada de la cueva');
+    check(!(await powered('reja_salida')), 'nivel 1 (S125): la piedra de abajo abre solo la reja del nicho, no la de la salida');
     // S28: dentro del nicho, la reja se cierra al apagarse la piedra y la segunda piedra (x 39) la vuelve a abrir.
     await l1Back.evaluate(() => window.__KERANA_DEBUG__.player.body.reset(40 * 16 + 8, 6 * 16));
     // S30: tope holgado (se corta por estado): la piedra dura 5 s de juego y con el juego al 62 % del reloj real no se
@@ -707,6 +715,10 @@ async function main() {
     await l1Back.keyboard.press('KeyX');
     for (let t = 0; t < 3000 && !(await powered('reja_cueva')); t += 50) await sleep(50);
     check(closedInside && (await powered('reja_cueva')), 'nivel 1: encerrada en el nicho de la pluma A, la piedra de adentro abre la reja');
+    // S125: la de adentro abre además la salida (x 41), para siempre: la del nicho se vuelve a cerrar a los 5 s y la salida no.
+    check(await powered('reja_salida'), 'nivel 1 (S125): la piedra de adentro abre la reja de la salida');
+    for (let t = 0; t < 20000 && (await powered('reja_cueva')); t += 100) await sleep(100);
+    check(!(await powered('reja_cueva')) && (await powered('reja_salida')), 'nivel 1 (S125): la reja del nicho se cierra a los 5 s y la de la salida queda abierta');
     const sealedBefore = await powered('reja_camara');
     await l1Back.evaluate(() => window.__KERANA_DEBUG__.player.body.reset(244 * 16 + 10, 22 * 16));
     await sleep(300);
@@ -1050,7 +1062,7 @@ async function main() {
     await nextFrames();
     await signPage.evaluate(() => (window.__SMOKE_PAD__.buttons[0] = { pressed: false, touched: false, value: 0 }));
     await nextFrames();
-    check((await signText('hint.l1.jump')) === 'A' && (await signText('hint.l1.attack'))?.startsWith('X'), `carteles: apretar A en el mando los pasa al mando (${await signText('hint.l1.jump')})`);
+    check((await signText('hint.l1.jump')) === 'A' && (await signText('hint.l1.switch'))?.startsWith('X'), `carteles: apretar A en el mando los pasa al mando (${await signText('hint.l1.jump')})`);
     await signPage.evaluate(() => {
       const inputs = window.__KERANA_DEBUG__.scene.inputs;
       inputs.setVirtual('right', true);

@@ -35,7 +35,6 @@ export const en: Record<TextKey, string> = {
   'hint.test.move': 'Move with {left} and {right}. Jump with {jump}: hold it to go higher.',
   'hint.l1.move': '{left} {right}',
   'hint.l1.jump': '{jump}',
-  'hint.l1.attack': '{attack}: cut',
   'hint.l1.high_jump': 'Hold {jump}',
   'hint.l1.luz_arasy': 'Tereré purifies',
   'hint.l1.switch': '{attack}: open',
