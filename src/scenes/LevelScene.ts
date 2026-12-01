@@ -2357,7 +2357,9 @@ export class LevelScene extends Phaser.Scene {
         }
         case 'Crumble': {
           const zone = new Phaser.Geom.Rectangle(x, y, Number(obj.width ?? 16), Number(obj.height ?? 16));
-          this.crumbles.push(new Crumble(this, zone, (state) => state !== 'solid' && AudioManager.play(state === 'cracking' ? 'creak' : 'rockBreak')));
+          // S128: en la selva, la rama dibujada (en los demás biomas, el rectángulo de siempre).
+          const art = GAMEPLAY.jungle.branchArt.biomes.includes(this.def.biome) ? { flashes: () => SaveManager.current.settings.flashes } : undefined;
+          this.crumbles.push(new Crumble(this, zone, (state) => state !== 'solid' && AudioManager.play(state === 'cracking' ? 'creak' : 'rockBreak'), art));
           break;
         }
         case 'Fireflies':
