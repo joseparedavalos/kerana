@@ -23,7 +23,7 @@ import { Lurker } from '../entities/enemies/Lurker';
 import { Swarm } from '../entities/enemies/Swarm';
 import { rhythmFromMovers } from '../entities/enemies/LurkerMotor';
 import type { EnemyBase } from '../entities/enemies/EnemyBase';
-import { drawBreakables, needsChargedSlash, parseBreakableKind, type BreakableKind, type TileRockLook } from '../entities/BreakableLook';
+import { drawBreakables, dropLiana, needsChargedSlash, parseBreakableKind, type BreakableKind, type TileRockLook } from '../entities/BreakableLook';
 import { Bouncer } from '../entities/hazards/Bouncer';
 import { parseBouncerKind } from '../entities/hazards/BouncerMotor';
 import { Crumble } from '../entities/hazards/Crumble';
@@ -1689,6 +1689,8 @@ export class LevelScene extends Phaser.Scene {
       b.broken = true;
       if (b.block) {
         b.block.destroy();
+        // S129: la liana se corta: queda el muñón y el resto cae.
+        if (b.kind === 'liana') dropLiana(this, b.zone, SaveManager.current.settings.flashes);
       } else {
         for (let y = b.zone.top; y < b.zone.bottom; y += tile) {
           for (let x = b.zone.left; x < b.zone.right; x += tile) ground?.removeTileAtWorldXY(x + 1, y + 1);
@@ -2241,7 +2243,8 @@ export class LevelScene extends Phaser.Scene {
           const hitsLeft = isLiana ? GAMEPLAY.breakable.lianaHits : kind === 'brittle' ? GAMEPLAY.breakable.brittleHits : 1;
           const b: Breakable = { zone, kind, needsCharge: needsChargedSlash(kind), hitsLeft, group: [], look: [], broken: false };
           if (isLiana) {
-            b.block = this.add.rectangle(zone.x + zone.width / 2 - 3, zone.y, 6, zone.height, LIANA_COLOR).setOrigin(0, 0).setDepth(3);
+            // S129: el cuerpo de choque no se ve: el dibujo es la liana de `BreakableLook`. El tamaño y el lugar no cambian.
+            b.block = this.add.rectangle(zone.x + zone.width / 2 - 3, zone.y, 6, zone.height, LIANA_COLOR).setOrigin(0, 0).setDepth(3).setVisible(false);
             this.physics.add.existing(b.block, true);
           }
           this.breakables.push(b);
@@ -2357,8 +2360,9 @@ export class LevelScene extends Phaser.Scene {
         }
         case 'Crumble': {
           const zone = new Phaser.Geom.Rectangle(x, y, Number(obj.width ?? 16), Number(obj.height ?? 16));
-          // S128: en la selva, la rama dibujada (en los demás biomas, el rectángulo de siempre).
-          const art = GAMEPLAY.jungle.branchArt.biomes.includes(this.def.biome) ? { flashes: () => SaveManager.current.settings.flashes } : undefined;
+          // S128: en la selva, la rama dibujada; S129, también en la montaña y la ciudad (en los demás, el rectángulo de siempre).
+          const biome = this.def.biome;
+          const art = GAMEPLAY.jungle.branchArt.biomes.includes(biome) ? { biome, flashes: () => SaveManager.current.settings.flashes } : undefined;
           this.crumbles.push(new Crumble(this, zone, (state) => state !== 'solid' && AudioManager.play(state === 'cracking' ? 'creak' : 'rockBreak'), art));
           break;
         }

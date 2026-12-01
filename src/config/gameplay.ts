@@ -131,8 +131,14 @@ export const GAMEPLAY = {
     brittleColor: 0xd2ab62,
     brittleStrandColor: 0x8e6a32,
     brittleTieColor: 0xf0deaa,
-    /** Liana: hojas claras y ataduras del mismo color que el fardo (se corta con el tajo normal). */
-    lianaLeafColor: 0x7cc25a,
+    /**
+     * Liana (se corta con el tajo normal). S129: dibujada en pixel art (`src/entities/lianaPaint.ts`): el dibujo sube
+     * `rootRows` por encima del cuerpo (las raíces, dentro de la roca del techo); el cuerpo de choque no cambia. Al
+     * cortarla, el muñón queda colgando (corte en la fila `cutAt` del cuerpo) y el resto cae `fallPx` en `fallMs`
+     * girando `spinDeg`; con «Destellos», además se sueltan `leaves` hojas que caen `leafFallPx` y se abren
+     * `leafSpreadPx` en `leafMs`.
+     */
+    lianaArt: { rootRows: 6, cutAt: 16, fallPx: 40, fallMs: 450, spinDeg: 8, leaves: 5, leafFallPx: 34, leafSpreadPx: 12, leafMs: 800 },
     /** Lo que estaba apoyado encima de un rompible cae hasta el suelo a esta velocidad (px/s). */
     dropSpeed: 240,
     /** Holgura (px) para decidir qué está apoyado sobre la cara de arriba. */
@@ -1974,6 +1980,11 @@ export const GAMEPLAY = {
     /** Alto del sombrero del hongo (px) y aplastamiento visual al rebotar. */
     mushroomHeight: 10,
     squashMs: 140,
+    /**
+     * S129: el toldo de la ciudad dibujado (`awningPaint.ts`). Al rebotar la lona se hunde hasta `sagPx` en el medio
+     * (en `squashMs / 2`), queda `holdMs` abajo y vuelve. Solo dibujo: el rebote no cambia.
+     */
+    awningArt: { sagPx: 3, holdMs: 30 },
     /** Rama que se quiebra: aviso (crujido) desde que se pisa (ms) y tiempo hasta reaparecer (ms). */
     crumbleDelayMs: 600,
     crumbleRespawnMs: 3000,
@@ -1983,10 +1994,12 @@ export const GAMEPLAY = {
     crumbleFallPx: 40,
     /**
      * S128: la rama dibujada en pixel art (`crumblePaint.ts`), solo en estos biomas (los demás siguen con el rectángulo).
+     * S129: también la montaña (l6, rama muerta con liquen) y la ciudad (l7, tablón podrido); cada uno con su
+     * `CRUMBLE_LOOKS` en `crumblePaint.ts`.
      * El dibujo mide `rows` de alto desde el tope de la colisión y crece hacia abajo: la colisión sigue de `branchHeight`.
      */
     branchArt: {
-      biomes: ['selva'] as readonly string[],
+      biomes: ['selva', 'montana', 'ciudad'] as readonly string[],
       rows: 10,
       /** Progreso del aviso (0 al pisarla, 1 al quebrarse) en que se abre cada tanda de grietas (tres dibujos). */
       crackSteps: [0, 0.35, 0.7],
