@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { hasArt } from '../../assets/art';
 import { ART_DETAIL } from '../../assets/manifest';
 import { GAMEPLAY } from '../../config/gameplay';
+import { uploadAtlas } from '../../systems/pixelArt';
+import { awningFrames } from './awningPaint';
 import { BouncerMotor, type BouncerKind, type BouncerState } from './BouncerMotor';
 
 const CFG = GAMEPLAY.jungle;
@@ -12,10 +14,11 @@ const CAP_DARK = 0x6e2420;
 const SPOT = 0xf6e4be;
 const STEM = 0xe8d0a8;
 const STEM_DARK = 0xa07854;
-/** S32: en la ciudad (l7) el hongo es un toldo o una lona de mercado: tela a rayas sobre un parante de madera. */
-const AWNING_COLOR = 0xa8443a;
-const AWNING_STRIPE = 0xe8dcc0;
-const POLE_COLOR = 0x5a4632;
+/**
+ * S32: en la ciudad (l7) el hongo es un toldo o una lona de mercado. S129: dibujado en pixel art (`awningPaint.ts`):
+ * lona a rayas con festón sobre un armazón de madera; al rebotar la lona se hunde y vuelve.
+ */
+const AWNING_ART = GAMEPLAY.jungle.awningArt;
 /** S58: arte del hongo (raw/piezas/hongo.jpg, un hongo por tile; mide `mushroomHeight` con el tallo acortado). */
 const ART = 'piece_mushroom';
 
@@ -29,12 +32,14 @@ type PieceRole = 'cap' | 'light' | 'stem' | 'spot';
 export class Bouncer {
   readonly motor: BouncerMotor;
   readonly cap: Phaser.GameObjects.Rectangle;
-  private readonly stem: Phaser.GameObjects.Rectangle;
   private readonly spots: Phaser.GameObjects.Rectangle;
   private readonly art: Phaser.GameObjects.Container;
   private readonly pieces: Phaser.GameObjects.Rectangle[] = [];
   /** S58: con arte, un sprite por tile en vez de las piezas por código. */
   private readonly sprites: Phaser.GameObjects.Image[] = [];
+  /** S129: el toldo dibujado y cuánto está hundida la lona (lo mueven los tweens; el cuadro sale de acá). */
+  private awning?: Phaser.GameObjects.Image;
+  private readonly sag = { px: 0 };
   private readonly topY: number;
 
   constructor(
@@ -48,25 +53,30 @@ export class Bouncer {
     this.topY = zone.bottom - CFG.mushroomHeight;
     const awning = look === 'awning';
     this.art = scene.add.container(0, zone.bottom).setDepth(2);
-    if (awning) {
-      const stemW = 2;
-      this.stem = scene.add.rectangle(zone.centerX, 0, stemW, CFG.mushroomHeight, POLE_COLOR).setOrigin(0.5, 1);
-      this.cap = scene.add.rectangle(zone.x, this.topY, zone.width, CFG.mushroomHeight / 2, AWNING_COLOR).setOrigin(0, 0).setDepth(2);
-      this.spots = scene.add.rectangle(zone.centerX, this.topY + CFG.mushroomHeight / 2, zone.width, 2, AWNING_STRIPE).setDepth(2);
-      this.art.add([this.stem]);
-    } else {
-      this.drawMushrooms(scene, zone);
-      // El cuerpo del rebote no se ve: el dibujo es el hongo. El tamaño y el lugar no cambian.
-      this.cap = scene.add.rectangle(zone.x, this.topY, zone.width, CFG.mushroomHeight / 2, CAP).setOrigin(0, 0).setDepth(2).setAlpha(0);
-      this.stem = scene.add.rectangle(0, 0, 1, 1, STEM).setVisible(false);
-      this.spots = scene.add.rectangle(0, 0, 1, 1, SPOT).setVisible(false);
-    }
+    if (awning) this.drawAwning(scene, zone);
+    else this.drawMushrooms(scene, zone);
+    // El cuerpo del rebote no se ve: el dibujo es el hongo o el toldo. El tamaño y el lugar no cambian.
+    this.cap = scene.add.rectangle(zone.x, this.topY, zone.width, CFG.mushroomHeight / 2, CAP).setOrigin(0, 0).setDepth(2).setAlpha(0);
+    this.spots = scene.add.rectangle(0, 0, 1, 1, SPOT).setVisible(false);
     scene.physics.add.existing(this.cap, true);
     const body = this.cap.body as Phaser.Physics.Arcade.StaticBody;
     body.checkCollision.down = false;
     body.checkCollision.left = false;
     body.checkCollision.right = false;
     this.applyState(this.motor.state);
+  }
+
+  /** S129: el toldo, del alto del cuerpo del rebote (de `topY` al piso): no sube por encima de donde se para Kerana. */
+  private drawAwning(scene: Phaser.Scene, zone: Phaser.Geom.Rectangle): void {
+    const key = `awning-${zone.width}`;
+    uploadAtlas(scene, key, awningFrames(zone.width, CFG.mushroomHeight, AWNING_ART.sagPx));
+    this.awning = scene.add.image(zone.x, this.topY, key, 'sag0').setOrigin(0, 0).setDepth(2);
+  }
+
+  /** El cuadro del toldo según cuánto está hundida la lona. */
+  private showSag(): void {
+    const sag = Math.max(0, Math.min(AWNING_ART.sagPx, Math.round(this.sag.px)));
+    this.awning?.setFrame(`sag${sag}`);
   }
 
   /** Un hongo por tile: sombrero en cúpula, manchas y tallo. El rebote sigue siendo el de toda la zona. */
@@ -109,10 +119,6 @@ export class Bouncer {
     rect.setData('color', color);
     this.pieces.push(rect);
     this.art.add(rect);
-  }
-
-  private get readyColor(): number {
-    return this.look === 'awning' ? AWNING_COLOR : CAP;
   }
 
   get canBounce(): boolean {
@@ -180,28 +186,44 @@ export class Bouncer {
     scene.tweens.add({ targets: this.art, scaleY, duration: CFG.squashMs * (state === 'deflated' ? 1 : 2), ease: state === 'deflated' ? 'Quad.easeOut' : 'Back.easeOut' });
   }
 
+  /**
+   * El toldo en cada estado, con los mismos tintes que el hongo: desinflado (la lona floja y caída, opaca), dormido
+   * (apagado) o listo (la lona vuelve a tensarse).
+   */
   private applyAwning(state: BouncerState): void {
     const scene = this.cap.scene;
+    const img = this.awning!;
+    scene.tweens.killTweensOf(this.sag);
     if (state === 'deflated') {
-      this.cap.setFillStyle(VARIANTS.deflatedColor);
-      this.spots.setAlpha(0.4);
-      scene.tweens.add({ targets: [this.cap, this.spots], scaleY: 0.35, duration: CFG.squashMs, ease: 'Quad.easeOut' });
+      img.setFrame('slack').setTint(VARIANTS.deflatedColor);
       return;
     }
-    this.cap.setFillStyle(state === 'asleep' ? VARIANTS.asleepColor : this.readyColor);
-    this.spots.setAlpha(state === 'asleep' ? 0.5 : 1);
-    scene.tweens.add({ targets: [this.cap, this.spots], scaleY: 1, duration: CFG.squashMs * 2, ease: 'Back.easeOut' });
+    if (state === 'asleep') img.setTint(VARIANTS.asleepColor);
+    else img.clearTint();
+    // Vuelve a tensarse desde hundida (al volver del desinflado o al despertar); en reposo, sin cambio.
+    const from = img.frame.name === 'slack' ? AWNING_ART.sagPx : this.sag.px;
+    this.sag.px = from;
+    this.showSag();
+    if (from > 0) scene.tweens.add({ targets: this.sag, px: 0, duration: CFG.squashMs * 2, ease: 'Quad.easeOut', onUpdate: () => this.showSag() });
   }
 
   /** Aplastamiento del sombrero al rebotar. */
   squash(): void {
     const scene = this.cap.scene;
     if (this.look === 'awning') {
-      scene.tweens.killTweensOf([this.cap, this.spots, this.stem]);
-      this.cap.setScale(1, 1);
-      scene.tweens.add({ targets: [this.cap, this.spots], scaleY: 0.5, duration: CFG.squashMs / 2, yoyo: true, ease: 'Quad.easeOut' });
-      this.stem.setScale(1, 0.8);
-      scene.tweens.add({ targets: this.stem, scaleY: 1, duration: CFG.squashMs, ease: 'Back.easeOut' });
+      // La lona se hunde bajo los pies y vuelve.
+      scene.tweens.killTweensOf(this.sag);
+      this.sag.px = 0;
+      scene.tweens.add({
+        targets: this.sag,
+        px: AWNING_ART.sagPx,
+        duration: CFG.squashMs / 2,
+        yoyo: true,
+        hold: AWNING_ART.holdMs,
+        ease: 'Quad.easeOut',
+        onUpdate: () => this.showSag(),
+        onComplete: () => this.showSag(),
+      });
       return;
     }
     scene.tweens.killTweensOf(this.art);

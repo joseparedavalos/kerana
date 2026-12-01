@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { GAMEPLAY } from '../config/gameplay';
+import { uploadAtlas } from '../systems/pixelArt';
+import { cutLiana, paintLeafChips, paintLiana, type LianaSize } from './lianaPaint';
 
 const CFG = GAMEPLAY.breakable;
 
@@ -9,7 +11,8 @@ const CFG = GAMEPLAY.breakable;
  *   S110: en un bioma con la luz de las grietas en su hoja de detalle (l2), la casilla del tileset (barro seco agrietado)
  *   y la luz que late por sus grietas.
  * - `brittle`: bloque frágil ("%"), cede al tajo normal. Fardo de totora seca: paja clara con hebras y atadura.
- * - `liana`: cortina de liana (rect con `kind=liana`), cede al tajo normal. Hojas claras y las mismas ataduras que el fardo.
+ * - `liana`: cortina de liana (rect con `kind=liana`), cede al tajo normal. S129: una liana colgante en pixel art
+ *   (`lianaPaint.ts`), con raíces en el techo, tallos trenzados, nudos y hojas; al cortarla el resto cae (`dropLiana`).
  */
 export type BreakableKind = 'rock' | 'brittle' | 'liana';
 
@@ -130,15 +133,63 @@ function drawBrittleTile(g: Phaser.GameObjects.Graphics, x: number, y: number, o
   if (open(x + T, y)) g.fillRect(x + T - 1, y, 1, T);
 }
 
-/** Liana: el cuerpo (rect verde de 6 px) lo crea la escena; acá van las hojas y las ataduras. */
-function drawLiana(scene: Phaser.Scene, z: Phaser.Geom.Rectangle): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics().setDepth(3.1);
-  const cx = z.centerX;
-  g.fillStyle(CFG.lianaLeafColor);
-  for (let y = z.top + 3, side = 1; y < z.bottom - 2; y += 6, side = -side) {
-    g.fillTriangle(cx + side * 2, y, cx + side * 7, y + 2, cx + side * 2, y + 4);
+const LIANA = CFG.lianaArt;
+const lianaSize = (z: Phaser.Geom.Rectangle): LianaSize => ({ width: z.width, height: z.height, rootRows: LIANA.rootRows, cutAt: LIANA.cutAt });
+
+/** Una textura por tamaño de liana: entera, el muñón, el pedazo que cae y las hojas sueltas. */
+function lianaTexture(scene: Phaser.Scene, z: Phaser.Geom.Rectangle): { key: string; pieceY: number } {
+  const size = lianaSize(z);
+  const key = `liana-${z.width}x${z.height}`;
+  const cut = cutLiana(size);
+  uploadAtlas(scene, key, [
+    { name: 'whole', px: paintLiana(size) },
+    { name: 'stub', px: cut.stub },
+    { name: 'piece', px: cut.piece },
+    ...paintLeafChips().map((px, i) => ({ name: `leaf${i}`, px })),
+  ]);
+  return { key, pieceY: cut.pieceY };
+}
+
+/** Liana: el cuerpo de choque lo crea la escena (invisible); acá va el dibujo, con las raíces dentro del techo. */
+function drawLiana(scene: Phaser.Scene, z: Phaser.Geom.Rectangle): Phaser.GameObjects.Image {
+  const { key } = lianaTexture(scene, z);
+  return scene.add.image(z.x, z.y - LIANA.rootRows, key, 'whole').setOrigin(0, 0).setDepth(3.1);
+}
+
+/**
+ * S129: la liana cortada. Queda el muñón colgando del techo y el resto cae girando y se apaga; con «Destellos», además
+ * se sueltan unas hojas (sin azar del juego: el reparto sale del índice). Lo que cae se borra solo al terminar.
+ */
+export function dropLiana(scene: Phaser.Scene, z: Phaser.Geom.Rectangle, flashes: boolean): void {
+  const { key, pieceY } = lianaTexture(scene, z);
+  const top = z.y - LIANA.rootRows;
+  scene.add.image(z.x, top, key, 'stub').setOrigin(0, 0).setDepth(3.1);
+  // El pedazo gira alrededor de su punta de arriba (el corte), como algo que se suelta colgando.
+  const piece = scene.add.image(z.centerX, top + pieceY, key, 'piece').setOrigin(0.5, 0).setDepth(3.1);
+  scene.tweens.add({
+    targets: piece,
+    y: piece.y + LIANA.fallPx,
+    angle: LIANA.spinDeg,
+    alpha: 0,
+    duration: LIANA.fallMs,
+    ease: 'Quad.easeIn',
+    onComplete: () => piece.destroy(),
+  });
+  if (!flashes) return;
+  const n = LIANA.leaves;
+  for (let i = 0; i < n; i++) {
+    const f = n > 1 ? i / (n - 1) : 0.5;
+    const leaf = scene.add
+      .image(z.centerX + (i % 3) - 1, top + pieceY + 4 + ((i * 7) % 20), key, `leaf${i % 2}`)
+      .setDepth(3.1);
+    scene.tweens.add({
+      targets: leaf,
+      x: { value: leaf.x + (f - 0.5) * 2 * LIANA.leafSpreadPx, ease: 'Sine.easeInOut' },
+      y: { value: leaf.y + LIANA.leafFallPx * (0.7 + 0.3 * (((i * 3) % 4) / 3)), ease: 'Sine.easeIn' },
+      angle: (i % 2 ? 1 : -1) * (90 + 30 * i),
+      alpha: { value: 0, ease: 'Quad.easeIn' },
+      duration: LIANA.leafMs,
+      onComplete: () => leaf.destroy(),
+    });
   }
-  g.fillStyle(CFG.brittleTieColor);
-  for (let y = z.top + 6; y < z.bottom; y += T) g.fillRect(cx - 4, y, 8, 2);
-  return g;
 }

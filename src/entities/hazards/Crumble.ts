@@ -2,25 +2,29 @@ import Phaser from 'phaser';
 import { GAMEPLAY } from '../../config/gameplay';
 import { uploadAtlas } from '../../systems/pixelArt';
 import { CrumbleMotor, type CrumbleState } from './CrumbleMotor';
-import { breakColumn, chipArc, CRACK_LEVELS, paintChips, paintCrumbleBranch, splitCrumbleBranch } from './crumblePaint';
+import { breakColumn, chipArc, CRACK_LEVELS, CRUMBLE_LOOKS, paintChips, paintCrumbleBranch, splitCrumbleBranch, type CrumbleLook } from './crumblePaint';
 
 const CFG = GAMEPLAY.jungle;
 const ART = CFG.branchArt;
 const BRANCH_COLOR = 0x7a5a3a;
 const CRACK_COLOR = 0xc9a67a;
 
-/** S128: la rama dibujada (selva). `flashes`: con «Destellos» apagado no saltan astillas. */
+/**
+ * S128: la rama dibujada (selva; S129, también la montaña y la ciudad). `biome`: qué aspecto (`CRUMBLE_LOOKS`).
+ * `flashes`: con «Destellos» apagado no saltan astillas.
+ */
 export interface CrumbleArt {
+  biome: string;
   flashes: () => boolean;
 }
 
-/** Una textura por ancho de rama: el cuerpo en cada tanda de grietas, las dos mitades y las astillas. */
-function branchTexture(scene: Phaser.Scene, width: number): { key: string; rightX: number; chips: number } {
-  const key = `crumble-branch-${width}`;
-  const halves = splitCrumbleBranch(width, ART.rows);
-  const chips = paintChips();
+/** Una textura por bioma y ancho de rama: el cuerpo en cada tanda de grietas, las dos mitades y las astillas. */
+function branchTexture(scene: Phaser.Scene, width: number, biome: string, look: CrumbleLook): { key: string; rightX: number; chips: number } {
+  const key = `crumble-${biome}-${width}`;
+  const halves = splitCrumbleBranch(width, ART.rows, look);
+  const chips = paintChips(look);
   uploadAtlas(scene, key, [
-    ...Array.from({ length: CRACK_LEVELS }, (_, i) => ({ name: `crack${i}`, px: paintCrumbleBranch(width, ART.rows, i) })),
+    ...Array.from({ length: CRACK_LEVELS }, (_, i) => ({ name: `crack${i}`, px: paintCrumbleBranch(width, ART.rows, i, true, look) })),
     { name: 'halfL', px: halves.left },
     { name: 'halfR', px: halves.right },
     ...chips.map((px, i) => ({ name: `chip${i}`, px })),
@@ -68,7 +72,7 @@ export class Crumble {
 
   private makeArt(scene: Phaser.Scene, art: CrumbleArt): ArtParts {
     this.branch.setVisible(false);
-    const tex = branchTexture(scene, this.zone.width);
+    const tex = branchTexture(scene, this.zone.width, art.biome, CRUMBLE_LOOKS[art.biome] ?? CRUMBLE_LOOKS.selva);
     const body = scene.add.image(this.zone.x, this.topY, tex.key, 'crack0').setOrigin(0, 0).setDepth(2);
     const half = (frame: string) => scene.add.image(0, 0, tex.key, frame).setDepth(2).setVisible(false);
     const halves: [Phaser.GameObjects.Image, Phaser.GameObjects.Image] = [half('halfL'), half('halfR')];

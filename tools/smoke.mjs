@@ -640,12 +640,18 @@ async function main() {
         // S125: la salida de la cueva inicial es una reja de 4 filas cerrada (x 41, filas 8-11), sin la liana.
         exit: s.gates.filter((g) => g.zone.x === 41 * 16).map((g) => `${g.zone.y / 16}+${g.zone.height / 16}${g.isOpen ? ' abierta' : ''}`).join(),
         exitLiana: s.breakables.some((b) => b.zone.x === 41 * 16),
+        // S129: la liana de x 285 es un dibujo; el cuerpo de choque (6 × 48) queda invisible.
+        liana: s.breakables
+          .filter((b) => b.kind === 'liana')
+          .map((b) => `${b.zone.x / 16}:${b.block.visible ? 'visible' : 'oculto'}:${b.block.body.width}x${b.block.body.height}:${b.look.map((o) => o.type).join('+')}`)
+          .join(),
       };
     });
     check(
       l1Info.movers === 4 && l1Info.gates === 4 && l1Info.switches === 5 && l1Info.bouncers === 'ready,ready,asleep' && l1Info.feathers === 3,
       `nivel 1: 4 plataformas (S85: la de la quebrada), 4 rejas (S125: la de la salida de la cueva inicial), 5 piedras (S28: la segunda del nicho de la pluma A), hongos de un uso y dormido, 3 plumas (${JSON.stringify(l1Info)})`,
     );
+    check(l1Info.liana === '285:oculto:6x48:Image', `nivel 1 (S129): la liana de x 285 dibujada, con su cuerpo de 6 × 48 invisible (${l1Info.liana})`);
     check(l1Info.exit === '8+4' && !l1Info.exitLiana, `nivel 1 (S125): la salida de la cueva inicial es una reja cerrada de 4 filas, sin liana (${l1Info.exit}, liana ${l1Info.exitLiana})`);
     await l1Page.evaluate(installPilot, L1_CHIPAS);
     const pilot = (page) => page.evaluate(() => {
@@ -2489,7 +2495,8 @@ async function main() {
         gates: s.gates.length,
         bouncers: kinds,
         crumbles: s.crumbles.length,
-        crumbleArt: s.crumbles.some((c) => c.art),
+        // S129: las ramas de la montaña, dibujadas; el cuerpo de choque, el de siempre (48 × 6) e invisible.
+        crumbleArt: s.crumbles.every((c) => c.art && !c.branch.visible && c.branch.body.width === 48 && c.branch.body.height === 6),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
         checkpoints: s.checkpoints.length,
@@ -2514,7 +2521,7 @@ async function main() {
         l6Info.bouncers.once === L6_COUNTS.once &&
         l6Info.bouncers.sleep === L6_COUNTS.sleep &&
         l6Info.crumbles === L6_COUNTS.crumbles &&
-        !l6Info.crumbleArt &&
+        l6Info.crumbleArt &&
         l6Info.rocks === L6_COUNTS.rocks &&
         l6Info.brittle === L6_COUNTS.brittle &&
         l6Info.checkpoints === 4 &&
@@ -2528,7 +2535,7 @@ async function main() {
         l6Info.waterfalls === 1 &&
         // S39: con los rompibles sanos se marcan los bolsillos cerrados (tests/trap.test.ts).
         l6Info.traps === 8,
-      `nivel 6: ${L6_COUNTS.movers} plataformas de un solo sentido (${L6_COUNTS.vertical} verticales), 1 piedra y 1 reja, hongos de las tres variantes, ${L6_COUNTS.crumbles} lajas que se quiebran, ${L6_COUNTS.rocks} rocas y ${L6_COUNTS.brittle} fardos, 4 fuegos, 3 plumas, ${L6_COUNTS.taitetu} taitetu, ${L6_COUNTS.karakara} karakara, ${L6_COUNTS.cria} crías, ${L6_COUNTS.jaguaru} jaguarú, la persecución con ${L6_COUNTS.chasePindos} pindó, la cascada, encierros solo en bolsillos cerrados por rompibles (${JSON.stringify(l6Info)})`,
+      `nivel 6: ${L6_COUNTS.movers} plataformas de un solo sentido (${L6_COUNTS.vertical} verticales), 1 piedra y 1 reja, hongos de las tres variantes, ${L6_COUNTS.crumbles} ramas que se quiebran (S129: dibujadas), ${L6_COUNTS.rocks} rocas y ${L6_COUNTS.brittle} fardos, 4 fuegos, 3 plumas, ${L6_COUNTS.taitetu} taitetu, ${L6_COUNTS.karakara} karakara, ${L6_COUNTS.cria} crías, ${L6_COUNTS.jaguaru} jaguarú, la persecución con ${L6_COUNTS.chasePindos} pindó, la cascada, encierros solo en bolsillos cerrados por rompibles (${JSON.stringify(l6Info)})`,
     );
     // Durante la persecución la cámara va fija al borde que avanza (y vuelve a seguir a Kerana al terminar).
     await l6Run.evaluate(() => {
@@ -2865,6 +2872,9 @@ async function main() {
         gates: s.gates.length,
         bouncers: kinds,
         crumbles: s.crumbles.length,
+        // S129: el tablón dibujado (cuerpo de 64 × 6, invisible) y los toldos dibujados (el cuerpo del rebote, invisible).
+        crumbleArt: s.crumbles.every((c) => c.art && !c.branch.visible && c.branch.body.width === 64 && c.branch.body.height === 6),
+        awnings: s.bouncers.every((b) => b.awning && b.cap.alpha === 0 && b.cap.body.width === 32 && b.cap.body.height === 5),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
         checkpoints: s.checkpoints.length,
@@ -2895,6 +2905,8 @@ async function main() {
         l7RunInfo.bouncers.once === C7.once &&
         l7RunInfo.bouncers.sleep === C7.sleep &&
         l7RunInfo.crumbles === C7.crumbles &&
+        l7RunInfo.crumbleArt &&
+        l7RunInfo.awnings &&
         l7RunInfo.rocks === C7.rocks &&
         l7RunInfo.brittle === C7.brittle &&
         l7RunInfo.checkpoints === 4 &&
