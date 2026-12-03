@@ -203,16 +203,33 @@ async function main() {
         return { x: p.x, y: p.y, vx: p.body.velocity.x, vy: p.body.velocity.y, ground: p.body.blocked.down };
       });
     const layout = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}').settings?.touchLayout ?? null, SAVE_KEY);
-    const MOVE = { x: 63, y: 324 };
+    // S130: dónde están los botones dibujados (de fábrica), leído del juego: los dedos van ahí, como los de una persona.
+    // Antes la prueba tenía escritas las posiciones y la separación de las flechas de antes (27); con los botones de
+    // ahora tocaba el medio de la zona y al lado del salto, el tajo y el dash, y daba 7 en rojo con el juego andando.
+    const drawnTouch = () =>
+      page.evaluate(() => {
+        const c = window.__KERANA_DEBUG__.scene.touchControls;
+        const at = (a) => c.buttons.find((b) => b.action === a);
+        return {
+          move: { x: c.move.place.x, y: c.move.place.y, scale: c.move.place.scale },
+          arrow: (c.move.arrows[1].x - c.move.arrows[0].x) / 2 / c.move.place.scale,
+          ...Object.fromEntries(['jump', 'attack', 'dash', 'pause'].map((a) => [a, { x: at(a).x, y: at(a).y }])),
+        };
+      });
+    const DRAWN = await drawnTouch();
+    const MOVE = DRAWN.move;
+    /** Del medio de la zona al centro de cada flecha, a escala 1. */
+    const ARROW = DRAWN.arrow;
+    console.log(`  (botones: zona ${MOVE.x.toFixed(0)},${MOVE.y.toFixed(0)} con flechas a ±${ARROW.toFixed(1)}; salto ${DRAWN.jump.x.toFixed(0)},${DRAWN.jump.y.toFixed(0)}; tajo ${DRAWN.attack.x.toFixed(0)},${DRAWN.attack.y.toFixed(0)}; dash ${DRAWN.dash.x.toFixed(0)},${DRAWN.dash.y.toFixed(0)})`);
     await shot(page, 'l1-horizontal-botones');
     const p0 = await player();
-    await touch(page, cdp, 'touchStart', [{ id: 0, x: MOVE.x + 27, y: MOVE.y }]);
+    await touch(page, cdp, 'touchStart', [{ id: 0, x: MOVE.x + ARROW, y: MOVE.y }]);
     await sleep(700);
     const p1 = await player();
     await shot(page, 'l1-caminando-derecha');
     check(p1.x > p0.x + 10 && p1.vx > 0, `un dedo en la mitad derecha de la zona: camina a la derecha (x ${p0.x.toFixed(0)} → ${p1.x.toFixed(0)})`);
     // Desliza a la izquierda sin levantar, en pasos, como un dedo.
-    for (let x = MOVE.x + 27; x >= MOVE.x - 27; x -= 9) {
+    for (let x = MOVE.x + ARROW; x >= MOVE.x - ARROW; x -= 9) {
       await touch(page, cdp, 'touchMove', [{ id: 0, x, y: MOVE.y }]);
       await sleep(16);
     }
@@ -224,7 +241,7 @@ async function main() {
     }
     check(p2.x < p1.x - 10 && p2.vx < 0, `desliza a la izquierda sin levantar: camina a la izquierda (x ${p1.x.toFixed(0)} → ${p2.x.toFixed(0)})`);
     // Vuelve a la derecha y, saliéndose un poco de la zona, sigue.
-    await touch(page, cdp, 'touchMove', [{ id: 0, x: MOVE.x + 30, y: MOVE.y }]);
+    await touch(page, cdp, 'touchMove', [{ id: 0, x: MOVE.x + ARROW, y: MOVE.y }]);
     await sleep(500);
     await touch(page, cdp, 'touchMove', [{ id: 0, x: MOVE.x + 120, y: MOVE.y - 40 }]);
     await sleep(500);
@@ -236,10 +253,10 @@ async function main() {
     const p4 = await player();
     check(Math.abs(p4.vx) < 1, `con el dedo en el medio entre las flechas, quieta (vx ${p4.vx.toFixed(0)})`);
     // Dos dedos: camina y salta a la vez.
-    await touch(page, cdp, 'touchMove', [{ id: 0, x: MOVE.x + 27, y: MOVE.y }]);
+    await touch(page, cdp, 'touchMove', [{ id: 0, x: MOVE.x + ARROW, y: MOVE.y }]);
     await sleep(300);
-    const JUMP = { x: 600, y: 320 };
-    await touch(page, cdp, 'touchStart', [{ id: 0, x: MOVE.x + 27, y: MOVE.y }, { id: 1, x: JUMP.x, y: JUMP.y }]);
+    const JUMP = DRAWN.jump;
+    await touch(page, cdp, 'touchStart', [{ id: 0, x: MOVE.x + ARROW, y: MOVE.y }, { id: 1, x: JUMP.x, y: JUMP.y }]);
     let air = null;
     for (let i = 0; i < 20 && !air; i++) {
       await sleep(30);
@@ -250,7 +267,7 @@ async function main() {
     check(!!air, `con dos dedos camina y salta a la vez (vx ${air?.vx.toFixed(0)}, vy ${air?.vy.toFixed(0)})`);
     // Se levanta el del salto: sigue caminando. Se levanta el otro: para.
     const state = () => page.evaluate(() => ['left', 'right', 'jump', 'attack', 'dash'].filter((a) => window.__KERANA_DEBUG__.scene.inputs.isDown(a)).join('+'));
-    await liftAllBut(page, [{ id: 0, x: MOVE.x + 27, y: MOVE.y }]);
+    await liftAllBut(page, [{ id: 0, x: MOVE.x + ARROW, y: MOVE.y }]);
     await sleep(900);
     const p5 = await player();
     const s5 = await state();
@@ -259,9 +276,9 @@ async function main() {
     const p6 = await player();
     check(s5 === 'right' && p5.vx > 0 && Math.abs(p6.vx) < 1 && (await state()) === '', `al levantar el dedo del salto sigue caminando («${s5}»), y al levantar el otro para (vx ${p5.vx.toFixed(0)} → ${p6.vx.toFixed(0)})`);
     // Tajo y dash con un segundo dedo mientras el primero camina.
-    const walk = { id: 0, x: MOVE.x - 27, y: MOVE.y };
+    const walk = { id: 0, x: MOVE.x - ARROW, y: MOVE.y };
     await touch(page, cdp, 'touchStart', [walk]);
-    await touch(page, cdp, 'touchStart', [walk, { id: 1, x: 543, y: 314 }]);
+    await touch(page, cdp, 'touchStart', [walk, { id: 1, x: DRAWN.attack.x, y: DRAWN.attack.y }]);
     await sleep(150);
     const sAttack = await state();
     await liftAllBut(page, [walk]);
@@ -270,7 +287,7 @@ async function main() {
     await touch(page, cdp, 'touchEnd', []);
     await sleep(150);
     await touch(page, cdp, 'touchStart', [walk]);
-    await touch(page, cdp, 'touchStart', [walk, { id: 1, x: 582, y: 263 }]);
+    await touch(page, cdp, 'touchStart', [walk, { id: 1, x: DRAWN.dash.x, y: DRAWN.dash.y }]);
     await sleep(150);
     const sDash = await state();
     await touch(page, cdp, 'touchEnd', []);
@@ -278,7 +295,7 @@ async function main() {
     await sleep(500);
 
     // 4) Pausa → Botones.
-    await tap(page, cdp, 624, 16);
+    await tap(page, cdp, DRAWN.pause.x, DRAWN.pause.y);
     await waitFor(page, () => window.__KERANA_GAME__.scene.isActive('Pause'));
     const pauseItems = () => page.evaluate(() => window.__KERANA_GAME__.scene.getScene('Pause').texts.map((t) => ({ text: t.text, x: t.x, y: t.y })));
     const items = await pauseItems();
@@ -298,7 +315,7 @@ async function main() {
       const before = (await edit())[id];
       const [dx, dy] = drags[id];
       // La zona se agarra de una flecha, no del medio.
-      const grab = id === 'move' ? { x: before.x - 27, y: before.y } : { x: before.x, y: before.y };
+      const grab = id === 'move' ? { x: before.x - ARROW * before.scale, y: before.y } : { x: before.x, y: before.y };
       await touch(page, cdp, 'touchStart', [{ id: 0, ...grab }]);
       await sleep(60);
       for (let s = 1; s <= 5; s++) {
@@ -331,7 +348,7 @@ async function main() {
     await waitFor(page, () => !window.__KERANA_GAME__.scene.isActive('Pause') && window.__KERANA_GAME__.scene.isActive('Level'));
     await sleep(400);
     const q0 = await player();
-    await touch(page, cdp, 'touchStart', [{ id: 0, x: wanted.move.x + 27 * wanted.move.scale, y: wanted.move.y }]);
+    await touch(page, cdp, 'touchStart', [{ id: 0, x: wanted.move.x + ARROW * wanted.move.scale, y: wanted.move.y }]);
     await sleep(600);
     const q1 = await player();
     await touch(page, cdp, 'touchEnd', []);
@@ -346,7 +363,7 @@ async function main() {
       const ui = window.__KERANA_GAME__.scene.getScene('UI');
       return ui.children.list.filter((o) => o.type === 'Arc' && o.depth === 1000).map((o) => [Math.round(o.x), Math.round(o.y)]);
     });
-    const leftArrow = [Math.round(wanted.move.x - 27 * wanted.move.scale), Math.round(wanted.move.y)];
+    const leftArrow = [Math.round(wanted.move.x - ARROW * wanted.move.scale), Math.round(wanted.move.y)];
     check(JSON.stringify(after) === JSON.stringify(wanted) && drawn.some((d) => d[0] === leftArrow[0] && d[1] === leftArrow[1]), `al recargar la posición sigue ahí (flecha izquierda dibujada en ${leftArrow.join(',')})`);
 
     // 5) Un guardado viejo, con left y right por separado.
@@ -362,7 +379,15 @@ async function main() {
       const ui = window.__KERANA_GAME__.scene.getScene('UI');
       return ui.children.list.filter((o) => o.type === 'Arc' && o.depth === 1000).map((o) => [Math.round(o.x * 10) / 10, Math.round(o.y)]);
     });
-    check(arcs.some((a) => Math.abs(a[0] - 120) < 0.2 && a[1] === 250) && arcs.some((a) => Math.abs(a[0] - 190.2) < 0.2 && a[1] === 250) && arcs.some((a) => a[0] === 560 && a[1] === 280), `un guardado viejo (left y right separados) se migra sin perder la posición (${JSON.stringify(arcs)})`);
+    // La zona queda en el medio de las dos flechas viejas, con su tamaño (touchLayout `migrateMove`); las flechas, a la
+    // separación de ahora. S130: antes se esperaban las flechas justo donde estaban (120 y 190,2), con la separación vieja.
+    const zoneMid = (120 + 190.2) / 2;
+    const spread = ARROW * 1.3;
+    const near = (a, x, y) => Math.abs(a[0] - x) < 0.2 && a[1] === y;
+    check(
+      arcs.some((a) => near(a, Math.round((zoneMid - spread) * 10) / 10, 250)) && arcs.some((a) => near(a, Math.round((zoneMid + spread) * 10) / 10, 250)) && arcs.some((a) => a[0] === 560 && a[1] === 280),
+      `un guardado viejo (left y right separados) se migra sin perder la posición: la zona en ${zoneMid.toFixed(1)},250 × 1,3 (${JSON.stringify(arcs)})`,
+    );
     await shot(page, 'l1-guardado-viejo');
     // Girar en medio del nivel: se detiene y, al volver, sigue donde estaba.
     const r0 = await player();
