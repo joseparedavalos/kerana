@@ -123,6 +123,39 @@ async function main() {
 
   // S91: con la arena de Mbói Tu'i trabada, Kerana camina al primer camalote (x 405-407) y se queda hasta que se hunde.
   // Solo teclas; lee el estado para comprobar adónde volvió.
+  // S131: espera a que Kerana apoye y la cámara quede quieta (`frames` cuadros seguidos sin moverse medio píxel), o
+  // `maxMs`. El seguimiento de la cámara es un lerp por cuadro: con el juego lento tarda más en llegar, y una espera
+  // fija no alcanzaba (la boca de x 230 de l1 se miraba con la cámara todavía en camino). Devuelve los cuadros que tardó.
+  async function waitSettled(page, maxMs = 8000, frames = 10) {
+    return page.evaluate(
+      (max, need) =>
+        new Promise((resolve) => {
+          const d = window.__KERANA_DEBUG__;
+          const s = d.scene;
+          const cam = s.cameras.main;
+          let px = cam.scrollX;
+          let py = cam.scrollY;
+          let still = 0;
+          let n = 0;
+          const t0 = performance.now();
+          const onPost = () => {
+            n++;
+            const quiet = Math.abs(cam.scrollX - px) < 0.5 && Math.abs(cam.scrollY - py) < 0.5 && d.player.body.blocked.down;
+            px = cam.scrollX;
+            py = cam.scrollY;
+            still = quiet ? still + 1 : 0;
+            if (still >= need || performance.now() - t0 > max) {
+              s.events.off('postupdate', onPost);
+              resolve({ settled: still >= need, frames: n });
+            }
+          };
+          s.events.on('postupdate', onPost);
+        }),
+      maxMs,
+      frames,
+    );
+  }
+
   async function camaloteFall(page) {
     const T = 16;
     const st = () =>
@@ -134,6 +167,7 @@ async function main() {
         return {
           x: b.center.x,
           bottom: b.bottom,
+          down: b.blocked.down,
           fighting: d.scene.fighting === true,
           visible: view.contains(b.center.x, b.center.y),
           inside: b.center.x > arena.left + 16 && b.center.x < arena.right && b.bottom <= arena.bottom,
@@ -150,12 +184,18 @@ async function main() {
       fell = s.x < 404 * T || s.x > 409 * T;
       if (!fell) await sleep(50);
     }
-    await sleep(800);
+    // S131: espera a que vuelva a la orilla y apoye (antes, 800 ms fijos).
+    const ashore = (s) => s.down && (s.x < 404 * T || s.x > 409 * T);
+    for (let t = 0; t < 5000 && !ashore(await st()); t += 50) await sleep(50);
     const back = await st();
-    // ¿Se mueve? Medio segundo hacia el medio de la arena.
-    await page.keyboard.down('ArrowRight');
+    // ¿Se mueve? Medio segundo alejándose del agua. S131: hasta S130 iba a la derecha, hacia el medio de la arena, pero
+    // vuelve a x 403,4, al lado del camalote todavía hundido: caminaba de nuevo al agua y volvía al mismo lugar, y según
+    // en qué cuadro se miraba daba `moved: false` (5 de 15 sueltas, con Kerana corriendo a 150 px/s en todas).
+    const away = back.x < 404 * T ? -1 : 1;
+    const key = away < 0 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(key);
     await sleep(500);
-    await page.keyboard.up('ArrowRight');
+    await page.keyboard.up(key);
     await sleep(200);
     const moved = await st();
     return {
@@ -163,7 +203,7 @@ async function main() {
       fell,
       inside: back.inside,
       visible: back.visible,
-      moved: Math.abs(moved.x - back.x) > 4,
+      moved: (moved.x - back.x) * away > 4,
       backTile: [Math.round((back.x / T) * 10) / 10, Math.round((back.bottom / T) * 10) / 10],
     };
   }
@@ -476,12 +516,13 @@ async function main() {
       [230, 10],
     ]) {
       await title.evaluate(([x, y]) => window.__KERANA_DEBUG__.player.body.reset(x * 16, y * 16), [tx, ty]);
-      await sleep(1200);
+      // S131: hasta que apoye y la cámara llegue (antes, 1200 ms fijos: a x 230 la cámara recorre 185 tiles).
+      const settled = await waitSettled(title);
       const bgMouth = await backdropState(title);
       const mouth = await mouthState(title);
       check(
-        bgMouth.cave && bgMouth.far && bgMouth.edges === 0 && mouth.parts === 6 && mouth.crops.visible >= 2 && (mouth.tinted.Ground ?? 0) > 0,
-        `nivel 1: en la boca x ${tx} se ven cielo y cueva, la boca dibujada y sin el degradado (${JSON.stringify({ ...bgMouth, dusk: undefined, caveLife: undefined, mouth })})`,
+        settled.settled && bgMouth.cave && bgMouth.far && bgMouth.edges === 0 && mouth.parts === 6 && mouth.crops.visible >= 2 && (mouth.tinted.Ground ?? 0) > 0,
+        `nivel 1: en la boca x ${tx} se ven cielo y cueva, la boca dibujada y sin el degradado (${JSON.stringify({ ...bgMouth, dusk: undefined, caveLife: undefined, mouth, settled })})`,
       );
       await title.screenshot({ path: join(SHOTS, `bg-l1-boca-${tx}.png`) });
     }

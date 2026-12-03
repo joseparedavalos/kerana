@@ -108,6 +108,10 @@ export function installPilot(plan) {
     st.doubled = false;
     st.dashed = false;
     st.via = 0;
+    // S131: hasta que vuelva a apoyar, nada. `body.reset` apaga `blocked.down` y el cuadro siguiente el piloto la veía en
+    // el aire con vy 0: «el ápice», y apretaba el salto doble; el juego, ya en el piso, lo tomaba como un salto desde el
+    // borde, sin la carrera del `runup` y con el doble dado por hecho. En l5 (paso 57) eso caía al hueco una y otra vez.
+    st.landing = true;
     const back = steps[st.step]?.retryFrom;
     if (back !== undefined) st.step = back;
     return origRespawn.call(this, reason);
@@ -708,6 +712,14 @@ export function installPilot(plan) {
     if (st.fromStep !== st.step && grounded()) {
       st.fromStep = st.step;
       st.fromBottom = body().bottom;
+    }
+    if (st.landing) {
+      if (!grounded()) {
+        for (const k of Object.keys(held)) set(k, false);
+        st.jumpMs = 0;
+        return;
+      }
+      st.landing = false;
     }
     const cur = steps[st.step];
     if (cur.fallBack !== undefined && st.fromStep === st.step && grounded() && body().bottom > st.fromBottom + (cur.fallRows ?? 3.5) * T) {

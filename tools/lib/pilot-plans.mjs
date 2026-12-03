@@ -343,7 +343,10 @@ export const L3_CHIPAS = {
     { charge: -1 },
     { bounce: [273, 10], landX: 277, landTop: 4 },
     // De la copa alta a la copa 3 con un salto medido: corriendo, saltaba el borde y caía en la cañada.
-    { jumpTo: [279.5, 11] },
+    // S131: a x 280, no 279,5. La copa alta termina en x 279 (4464 px) y Kerana mide 16 de ancho: parada en 279,5
+    // ± los 3 px en los que `seek` deja de moverse, el pie de atrás queda 0 a 3 px sobre la copa alta, y de ahí no
+    // bajaba nunca (saltaba en el lugar: el «paso 42, x 279» de PENDIENTES 4 y 75; 2 de 2 sueltas, en x 279,33 y 279,48).
+    { jumpTo: [280, 11] },
     // La cadena de seis, la zona de ritmo y la antesala.
     ...L3_MAIN.steps.slice(29),
   ],
