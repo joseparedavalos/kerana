@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAMEPLAY } from '../config/gameplay';
 import { uploadAtlas } from '../systems/pixelArt';
+import { backingSource, breakableBacking, mostFrequentColor, type BackingSide, type BackingStrip } from './breakableBacking';
 import { cutLiana, paintLeafChips, paintLiana, type LianaSize } from './lianaPaint';
 
 const CFG = GAMEPLAY.breakable;
@@ -38,14 +39,26 @@ export interface TileRockLook {
 }
 
 /**
+ * S130: lo que necesita el respaldo del bloque (la banda al pie, `breakableBacking.ts`): qué casilla vecina es suelo
+ * (px de su esquina; los rompibles no cuentan) y, para la roca dibujada con el tileset (l2), de qué textura y lugar sale
+ * la casilla del mapa en (x, y).
+ */
+export interface BreakableBackingSource {
+  solidAt(x: number, y: number): boolean;
+  tileArtAt?(x: number, y: number): { key: string; x: number; y: number } | null;
+}
+
+/**
  * Dibuja un bloque de rompibles de una misma clase (todas sus cajas, en px) y devuelve lo creado,
- * para borrarlo al romperse. Los bordes se marcan solo hacia afuera del bloque.
+ * para borrarlo al romperse. Los bordes se marcan solo hacia afuera del bloque. S130: con `backing`, además el respaldo
+ * detrás de las vecinas sólidas (se borra con el bloque).
  */
 export function drawBreakables(
   scene: Phaser.Scene,
   kind: BreakableKind,
   zones: readonly Phaser.Geom.Rectangle[],
   tileRock: TileRockLook | null = null,
+  backing: BreakableBackingSource | null = null,
 ): Phaser.GameObjects.GameObject[] {
   if (kind === 'liana') return zones.map((z) => drawLiana(scene, z));
   // Tiles del bloque, para saber qué bordes dan afuera.
@@ -60,15 +73,17 @@ export function drawBreakables(
     }
   }
   const open = (x: number, y: number): boolean => !tiles.has(`${x},${y}`);
+  const strips = backing ? breakableBacking(cells, backing.solidAt, T, CFG.backing.px) : [];
   const base = scene.add.graphics().setDepth(1);
   if (kind === 'brittle') {
     for (const [x, y] of cells) drawBrittleTile(base, x, y, open);
-    return [base];
+    return [base, ...drawBackingFill(scene, strips, kind)];
   }
   // S110: con el tileset, la roca es la casilla del mapa (el barro seco) y solo se dibuja la luz de sus grietas.
   const tiled = tileRock ? cells.map(([x, y]) => tileRock.glowAt(x, y)) : [];
   if (tileRock && tiled.every((g) => g !== null)) {
     base.destroy();
+    const back = backing?.tileArtAt ? drawBackingTiles(scene, strips, backing.tileArtAt) : drawBackingFill(scene, strips, kind);
     const color = CFG.rockGlowColor;
     const glows = cells.map(([x, y], i) => scene.add.image(x, y, tiled[i]!.key, tiled[i]!.frame).setOrigin(0).setDepth(1.1).setTint(color));
     scene.tweens.add({
@@ -79,7 +94,7 @@ export function drawBreakables(
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-    return glows;
+    return [...glows, ...back];
   }
   const glow = scene.add.graphics().setDepth(1.1);
   for (const [x, y] of cells) drawRockTile(base, glow, x, y, open);
@@ -91,7 +106,53 @@ export function drawBreakables(
     repeat: -1,
     ease: 'Sine.easeInOut',
   });
-  return [base, glow];
+  return [base, glow, ...drawBackingFill(scene, strips, kind)];
+}
+
+/**
+ * S130: el respaldo de un bloque dibujado por código (la roca gris y el fardo): cada franja, del color del canto del
+ * bloque de ese lado (el que ya marca su borde hacia afuera), detrás del suelo.
+ */
+function drawBackingFill(scene: Phaser.Scene, strips: readonly BackingStrip[], kind: BreakableKind): Phaser.GameObjects.GameObject[] {
+  if (strips.length === 0) return [];
+  const g = scene.add.graphics().setDepth(CFG.backing.depth);
+  for (const s of strips) g.fillStyle(backingColor(kind, s.side)).fillRect(s.x, s.y, s.width, s.height);
+  return [g];
+}
+
+/** El canto del bloque hacia la vecina: la roca, luz arriba y a la izquierda y grieta abajo y a la derecha; el fardo, su contorno. */
+function backingColor(kind: BreakableKind, side: BackingSide): number {
+  if (kind === 'brittle') return CFG.brittleStrandColor;
+  return side === 'above' || side === 'left' ? CFG.rockEdgeColor : CFG.backing.rockShadowColor;
+}
+
+/**
+ * S130: el respaldo de la roca del tileset (l2): cada franja, del color más frecuente de las filas de la casilla del
+ * bloque que dan a la vecina (el barro de base; las grietas y sus labios claros, repetidos entre las puntas del pasto,
+ * se leían como ruido).
+ */
+function drawBackingTiles(
+  scene: Phaser.Scene,
+  strips: readonly BackingStrip[],
+  tileArtAt: (x: number, y: number) => { key: string; x: number; y: number } | null,
+): Phaser.GameObjects.GameObject[] {
+  if (strips.length === 0) return [];
+  const g = scene.add.graphics().setDepth(CFG.backing.depth);
+  for (const s of strips) {
+    const art = tileArtAt(s.cellX, s.cellY);
+    if (!art) continue;
+    const src = backingSource(s.side, T, s.side === 'above' || s.side === 'below' ? s.height : s.width);
+    const colors: number[] = [];
+    for (let y = 0; y < src.height; y++)
+      for (let x = 0; x < src.width; x++) {
+        // `__BASE`: la textura entera (la de l2 tiene cuadros con nombre, y sin esto `getPixel` lee el primero).
+        const c = scene.textures.getPixel(art.x + src.x + x, art.y + src.y + y, art.key, '__BASE');
+        if (c && c.alpha === 255) colors.push(c.color);
+      }
+    const color = mostFrequentColor(colors);
+    if (color !== null) g.fillStyle(color).fillRect(s.x, s.y, s.width, s.height);
+  }
+  return [g];
 }
 
 function drawRockTile(g: Phaser.GameObjects.Graphics, glow: Phaser.GameObjects.Graphics, x: number, y: number, open: (x: number, y: number) => boolean): void {

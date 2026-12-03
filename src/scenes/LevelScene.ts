@@ -23,7 +23,7 @@ import { Lurker } from '../entities/enemies/Lurker';
 import { Swarm } from '../entities/enemies/Swarm';
 import { rhythmFromMovers } from '../entities/enemies/LurkerMotor';
 import type { EnemyBase } from '../entities/enemies/EnemyBase';
-import { drawBreakables, dropLiana, needsChargedSlash, parseBreakableKind, type BreakableKind, type TileRockLook } from '../entities/BreakableLook';
+import { drawBreakables, dropLiana, needsChargedSlash, parseBreakableKind, type BreakableBackingSource, type BreakableKind, type TileRockLook } from '../entities/BreakableLook';
 import { Bouncer } from '../entities/hazards/Bouncer';
 import { parseBouncerKind } from '../entities/hazards/BouncerMotor';
 import { Crumble } from '../entities/hazards/Crumble';
@@ -1630,13 +1630,42 @@ export class LevelScene extends Phaser.Scene {
       g.push(b);
       groups.set(ids[i], g);
     });
+    const backing = this.breakableBacking();
     for (const g of groups.values()) {
-      const look = drawBreakables(this, g[0].kind, g.map((b) => b.zone), this.tileRockLook());
+      const look = drawBreakables(this, g[0].kind, g.map((b) => b.zone), this.tileRockLook(), g[0].kind === 'liana' ? null : backing);
       for (const b of g) {
         b.group = g;
         b.look = look;
       }
     }
+  }
+
+  /**
+   * S130: para el respaldo al pie de los rompibles (`breakableBacking.ts`): qué casilla es suelo que no se rompe y de
+   * dónde sale el dibujo de la casilla del mapa (la roca del tileset de l2).
+   */
+  private breakableBacking(): BreakableBackingSource | null {
+    const ground = this.layers.Ground;
+    if (!ground) return null;
+    const tile = this.map.tileWidth;
+    const breakable = new Set<string>();
+    for (const b of this.breakables) {
+      if (b.kind === 'liana') continue;
+      for (let y = b.zone.top; y < b.zone.bottom; y += tile) for (let x = b.zone.left; x < b.zone.right; x += tile) breakable.add(`${x},${y}`);
+    }
+    const tileAt = (x: number, y: number) => {
+      const t = ground.getTileAtWorldXY(x + 1, y + 1);
+      return t && t.index !== -1 ? t : null;
+    };
+    return {
+      solidAt: (x, y) => !breakable.has(`${x},${y}`) && tileAt(x, y) !== null,
+      tileArtAt: (x, y) => {
+        const t = tileAt(x, y);
+        const at = t?.tileset?.getTileTextureCoordinates(t.index) as { x: number; y: number } | null | undefined;
+        const key = t?.tileset?.image?.key;
+        return t && at && key ? { key, x: at.x, y: at.y } : null;
+      },
+    };
   }
 
   /**
