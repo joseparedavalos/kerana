@@ -96,12 +96,15 @@ export function installPilot(plan) {
   const splits = plan.splits ?? [];
   const steps = plan.steps;
 
-  const st = { done: false, timeMs: 0, splits: {}, respawns: 0, log: [], trace: [], step: 0, phase: 'start', jumpMs: 0, jumpCool: 0, attackCool: 0, aim: null, charging: false };
+  const st = { done: false, timeMs: 0, splits: {}, respawns: 0, log: [], trace: [], frames: [], fallFrames: null, step: 0, phase: 'start', jumpMs: 0, jumpCool: 0, attackCool: 0, aim: null, charging: false };
   window.__KERANA_PILOT__ = st;
   const origRespawn = scene.respawn;
   scene.respawn = function (reason) {
     st.respawns++;
     st.log.push(`caída (${reason}) en x ${Math.round(player.body.center.x / T)}`);
+    // S131: los últimos cuadros antes de la caída, para saber después qué pasó (`printFalls` del smoke los muestra).
+    st.fallFrames = st.frames.slice();
+    st.firstFallFrames ??= st.fallFrames;
     // Tras una caída el paso empieza de nuevo (si no, una plataforma perdida se persigue para siempre).
     st.phase = 'start';
     st.aim = null;
@@ -704,6 +707,12 @@ export function installPilot(plan) {
     if (held.attack && !st.charging) set('attack', false);
     if (held.dash) set('dash', false);
     const tx = body().center.x / T;
+    // S131: los últimos 90 cuadros (paso, x y pies en tiles, velocidad, estado, teclas: ← → salto dash, doble y dash dados).
+    const bb = body();
+    st.frames.push(
+      `${st.step} ${Math.round(d)}ms x${tx.toFixed(2)} p${(bb.bottom / T).toFixed(2)} v${Math.round(bb.velocity.x)},${Math.round(bb.velocity.y)} ${bb.blocked.down ? 'piso' : 'aire'} ${player.motor.state} ${['left', 'right', 'jump', 'dash'].map((k) => (held[k] ? 1 : 0)).join('')} ${st.doubled ? 'D' : '-'}${st.dashed ? 'S' : '-'}`,
+    );
+    if (st.frames.length > 90) st.frames.shift();
     // Rastro (ms, x, pies) cada ≈ 100 ms, en tiles.
     if (st.trace.length === 0 || st.timeMs - st.trace[st.trace.length - 1][0] >= 100) st.trace.push([Math.round(st.timeMs), +tx.toFixed(1), +(body().bottom / T).toFixed(1)]);
     // S30: un parcial puede pedir además estar a esa altura o más arriba (pies en la fila `top` o menos): l5 sube y baja.

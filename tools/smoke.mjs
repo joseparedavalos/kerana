@@ -57,6 +57,9 @@ const dialogueOpen = (page) => page.evaluate(() => window.__KERANA_DEBUG__?.scen
 const printFalls = async (page) => {
   const log = await page.evaluate(() => window.__KERANA_PILOT__.log.filter((l) => /^(paso|caída)/.test(l)));
   console.log(log.filter((l, i) => l.startsWith('caída') || log[i + 1]?.startsWith('caída')).join('\n'));
+  // S131: los cuadros antes de la primera caída (paso, x, pies, vx,vy, piso/aire, estado, teclas ←→ salto dash, doble/dash).
+  const frames = await page.evaluate(() => window.__KERANA_PILOT__.firstFallFrames ?? window.__KERANA_PILOT__.fallFrames);
+  if (frames) console.log(`  cuadros antes de la caída:\n    ${frames.join('\n    ')}`);
 };
 
 async function main() {
