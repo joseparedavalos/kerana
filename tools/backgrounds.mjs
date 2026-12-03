@@ -27,6 +27,12 @@ const TALL = {
   // La subida a Yvága, 1008 × 1792: del mar de nubes (abajo) a la noche con estrellas (arriba).
   yvaga_subida: { crop: { top: 3, bottom: 6 } },
 };
+/**
+ * S130: lado máximo de textura de los WebGL más chicos (celulares). Un fondo que lo pase sale también a la mitad en
+ * `half/<nombre>.jpg` (el juego la elige según MAX_TEXTURE_SIZE; `SMALL_TEXTURE_LIMIT` en src/assets/manifest.ts).
+ */
+const SMALL_TEXTURE_LIMIT = 2048;
+const HALF = join(OUT, 'half');
 /** Margen del borde que se muestrea para rellenar el disco (px). */
 const PATCH_RING = 4;
 
@@ -96,6 +102,38 @@ function scaleNearest(img, width, height) {
   return { width, height, data };
 }
 
+/**
+ * Achica promediando el área que cubre cada píxel de salida (S130, para la mitad de un fondo pintado): el muestreo por
+ * moda de `resizeImage` es para pixel art y en un JPEG deja grano.
+ */
+function scaleArea(img, width, height) {
+  const data = new Uint8Array(width * height * 4);
+  const bx = img.width / width;
+  const by = img.height / height;
+  for (let y = 0; y < height; y++) {
+    const y0 = y * by;
+    const y1 = y0 + by;
+    for (let x = 0; x < width; x++) {
+      const x0 = x * bx;
+      const x1 = x0 + bx;
+      const acc = [0, 0, 0, 0];
+      let total = 0;
+      for (let sy = Math.floor(y0); sy < Math.min(img.height, Math.ceil(y1)); sy++) {
+        const wy = Math.min(y1, sy + 1) - Math.max(y0, sy);
+        for (let sx = Math.floor(x0); sx < Math.min(img.width, Math.ceil(x1)); sx++) {
+          const w = wy * (Math.min(x1, sx + 1) - Math.max(x0, sx));
+          const i = (sy * img.width + sx) * 4;
+          for (let c = 0; c < 4; c++) acc[c] += img.data[i + c] * w;
+          total += w;
+        }
+      }
+      const o = (y * width + x) * 4;
+      for (let c = 0; c < 4; c++) data[o + c] = Math.round(acc[c] / total);
+    }
+  }
+  return { width, height, data };
+}
+
 for (const file of readdirSync(RAW).filter((f) => /\.(jpe?g|png)$/i.test(f))) {
   const name = basename(file).replace(/\.(jpe?g|png)$/i, '');
   const img = readImage(join(RAW, file));
@@ -108,4 +146,13 @@ for (const file of readdirSync(RAW).filter((f) => /\.(jpe?g|png)$/i.test(f))) {
   const jpg = jpeg.encode({ width: out.width, height: out.height, data }, QUALITY);
   writeFileSync(join(OUT, `${name}.jpg`), jpg.data);
   console.log(`backgrounds/${name}.jpg: ${img.width}×${img.height} → ${out.width}×${out.height} (${Math.round(jpg.data.length / 1024)} KB)`);
+  if (Math.max(out.width, out.height) <= SMALL_TEXTURE_LIMIT) continue;
+  // S130: la mitad (640 de ancho), desde el mismo original recortado y retocado, en la misma proporción.
+  const hw = WIDTH / 2;
+  const half = scaleArea(src, hw, Math.round((src.height * hw) / src.width));
+  const hdata = Buffer.from(half.data.buffer, half.data.byteOffset, half.data.length);
+  const hjpg = jpeg.encode({ width: half.width, height: half.height, data: hdata }, QUALITY);
+  mkdirSync(HALF, { recursive: true });
+  writeFileSync(join(HALF, `${name}.jpg`), hjpg.data);
+  console.log(`backgrounds/half/${name}.jpg: → ${half.width}×${half.height} (${Math.round(hjpg.data.length / 1024)} KB)`);
 }

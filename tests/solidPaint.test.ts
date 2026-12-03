@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GAMEPLAY } from '../src/config/gameplay';
 import { LEVELS } from '../src/data/levels';
 import type { LevelDef } from '../src/data/types';
+import { backingSource, breakableBacking, mostFrequentColor, type BackingSide } from '../src/entities/breakableBacking';
 import { caveColumns, shellPaint, type ShellPaint } from '../src/systems/terrainLogic';
 import { readPng } from '../tools/lib/tileset-check.mjs';
 
@@ -202,7 +203,7 @@ describe('el arte de la roca maciza es opaco (S120)', () => {
           const t = g.ground(x, y);
           if (t === -1 || t === BREAKABLE) continue;
           let mass = true;
-          // La roca que se rompe tiene su borde propio en el autotile (docs/PENDIENTES.md, la línea de fondo al pie).
+          // La roca que se rompe tiene su borde propio en el autotile: lo tapa el respaldo del bloque (S130, abajo).
           for (let dy = -1; dy <= 1 && mass; dy++)
             for (let dx = -1; dx <= 1 && mass; dx++) {
               const n = at(x + dx, y + dy);
@@ -234,4 +235,193 @@ describe('el arte de la roca maciza es opaco (S120)', () => {
       expect(holey, `${sheet}: variantes del relleno con píxeles transparentes`).toEqual([]);
     });
   }
+});
+
+// S130 (pendiente 81): al pie de los rompibles se veía 1 o 2 px de fondo. El autotile trata la casilla 22 como aire, así
+// que la vecina sólida lleva su borde hacia el bloque (puntas de pasto, sombra y muescas del techo) y por sus huecos se
+// veía el cielo. Detrás de cada vecina va una franja del material del bloque (`breakableBacking`, la misma cuenta que usa
+// BreakableLook): se ve solo por esos huecos y se borra al romperse, y entonces el borde queda contra el aire.
+describe('el respaldo al pie de los rompibles tapa la banda de fondo (S130)', () => {
+  const PX = GAMEPLAY.breakable.backing.px;
+  /** Las casillas del informe (pendiente 81): la vecina y de qué lado del rompible queda. */
+  const REPORTED: Record<string, [number, number, BackingSide][]> = {
+    l2: [
+      [239, 15, 'above'],
+      ...([157, 158, 159, 178, 239] as const).map((x): [number, number, BackingSide] => [x, x === 239 ? 19 : 18, 'below']),
+      [146, 22, 'above'],
+      [146, 26, 'below'],
+      [160, 27, 'left'],
+      ...([14, 15, 16, 233] as const).map((x): [number, number, BackingSide] => [x, 28, 'above']),
+      [5, 29, 'above'],
+      ...([5, 14, 15, 16, 55, 233] as const).map((x): [number, number, BackingSide] => [x, 33, 'below']),
+    ],
+    l3: [
+      [207, 9, 'below'],
+      [208, 9, 'below'],
+      [221, 9, 'below'],
+      [184, 26, 'below'],
+      ...([6, 7, 13, 14, 88, 184] as const).map((x): [number, number, BackingSide] => [x, 33, 'below']),
+    ],
+    l4: [
+      [104, 23, 'below'],
+      [105, 23, 'below'],
+      [259, 25, 'below'],
+      ...([50, 166, 169, 173] as const).map((x): [number, number, BackingSide] => [x, 32, 'above']),
+      [369, 33, 'below'],
+      [204, 35, 'below'],
+      ...([9, 50, 166, 169, 173] as const).map((x): [number, number, BackingSide] => [x, 37, 'below']),
+    ],
+    l5: [
+      [176, 10, 'below'],
+      [177, 10, 'below'],
+      [131, 14, 'below'],
+      [145, 16, 'below'],
+      [229, 26, 'below'],
+      [203, 36, 'below'],
+      [100, 49, 'above'],
+      [100, 54, 'below'],
+      [261, 74, 'above'],
+      [261, 80, 'below'],
+      [120, 84, 'below'],
+      [8, 92, 'below'],
+      [27, 92, 'below'],
+    ],
+    l6: [
+      [201, 9, 'below'],
+      [106, 17, 'below'],
+      [297, 22, 'below'],
+      [154, 26, 'below'],
+      [155, 26, 'below'],
+      [80, 45, 'below'],
+      [81, 45, 'below'],
+      [82, 45, 'below'],
+      [8, 60, 'below'],
+      [69, 62, 'below'],
+    ],
+  };
+  /** Dónde queda la vecina respecto del rompible, en casillas. */
+  const STEP: Record<BackingSide, [number, number]> = { above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] };
+  /** El borde puro de cada lado (máscara con solo ese vecino de aire): su banda es la que la vecina muestra al bloque. */
+  const EDGE: Record<BackingSide, number> = { below: 14, above: 11, right: 7, left: 13 };
+
+  function stripsOf(g: Grid) {
+    const cells: [number, number][] = [];
+    for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) if (g.ground(x, y) === BREAKABLE) cells.push([x * T, y * T]);
+    const solid = (x: number, y: number) => {
+      const t = x < 0 || y < 0 || x >= g.width * T || y >= g.height * T ? -1 : g.ground(x / T, y / T);
+      return t !== -1 && t !== BREAKABLE;
+    };
+    return breakableBacking(cells, solid, T, PX);
+  }
+
+  for (const [id, cells] of Object.entries(REPORTED)) {
+    it(`${id}: cada casilla del informe lleva su franja, del lado del rompible y de ${PX} px`, () => {
+      const l = LEVELS[id as keyof typeof LEVELS]!;
+      const g = gridOf(mapOf(l.mapKey));
+      const strips = stripsOf(g);
+      for (const [x, y, side] of cells) {
+        const [dx, dy] = STEP[side];
+        const s = strips.find((k) => k.side === side && k.cellX === (x - dx) * T && k.cellY === (y - dy) * T);
+        expect(s, `${id} (${x}, ${y}): sin franja del lado ${side}`).toBeDefined();
+        expect(g.ground(x - dx, y - dy), `${id} (${x}, ${y}): el rompible`).toBe(BREAKABLE);
+        // La franja cae dentro de la vecina, pegada al borde que comparte con el bloque.
+        const inside = s!.x >= x * T && s!.x + s!.width <= (x + 1) * T && s!.y >= y * T && s!.y + s!.height <= (y + 1) * T;
+        expect(inside, `${id} (${x}, ${y})`).toBe(true);
+        expect(Math.min(s!.width, s!.height)).toBe(PX);
+      }
+    });
+  }
+
+  it('l1 no tiene rompibles en Ground (la liana no es suelo): ninguna franja', () => {
+    expect(stripsOf(gridOf(mapOf(LEVELS.l1!.mapKey)))).toEqual([]);
+  });
+
+  for (const l of levels) {
+    it(`${l.id}: toda vecina sólida de un rompible lleva franja y se pinta entera (la franja no se ve a través)`, () => {
+      const g = gridOf(mapOf(l.mapKey));
+      const strips = stripsOf(g);
+      const paint = paintOf(l, g);
+      let neighbors = 0;
+      for (let y = 0; y < g.height; y++)
+        for (let x = 0; x < g.width; x++) {
+          if (g.ground(x, y) !== BREAKABLE) continue;
+          for (const side of Object.keys(STEP) as BackingSide[]) {
+            const [dx, dy] = STEP[side];
+            const t = g.ground(x + dx, y + dy);
+            if (x + dx < 0 || y + dy < 0 || x + dx >= g.width || y + dy >= g.height || t === -1 || t === BREAKABLE) continue;
+            neighbors++;
+            expect(strips.some((s) => s.side === side && s.cellX === x * T && s.cellY === y * T), `${l.id} (${x + dx}, ${y + dy})`).toBe(true);
+            expect(paint.alpha[(y + dy) * g.width + x + dx], `${l.id} (${x + dx}, ${y + dy}) semitransparente`).toBe(1);
+          }
+        }
+      expect(strips.length).toBe(neighbors);
+    });
+  }
+
+  const breakableBiomes = [...new Set(levels.filter((l) => stripsOf(gridOf(mapOf(l.mapKey))).length > 0).map((l) => l.biome))];
+  it('hay biomas con rompibles en el suelo', () => expect(breakableBiomes.length).toBeGreaterThanOrEqual(5));
+
+  for (const biome of breakableBiomes) {
+    it(`${biome}: la banda transparente del borde, de cada lado y en todas sus variantes, no pasa de ${PX} px`, () => {
+      const tileset = readPng(`public/assets/tiles/${biome}.png`) as { width: number; height: number; data: Uint8Array };
+      const sheet = levels.find((l) => l.biome === biome && l.terrainDetail)?.terrainDetail?.sheet;
+      const layout = sheet ? MAPS_DETAIL[sheet] : undefined;
+      const detail = layout ? (readPng(`public/assets/tiles/detalle/${sheet}.png`) as typeof tileset) : undefined;
+      /** Filas (o columnas) desde el borde de `side` de la vecina que tienen algún píxel transparente. */
+      const band = (img: typeof tileset, id: number, cols: number, side: BackingSide): number => {
+        const x0 = (id % cols) * T;
+        const y0 = Math.floor(id / cols) * T;
+        let deepest = 0;
+        for (let d = 0; d < T; d++)
+          for (let k = 0; k < T; k++) {
+            // La vecina de abajo da al bloque con su borde de arriba, y así.
+            const [px, py] = side === 'below' ? [k, d] : side === 'above' ? [k, T - 1 - d] : side === 'right' ? [d, k] : [T - 1 - d, k];
+            if (img.data[((y0 + py) * img.width + x0 + px) * 4 + 3] < 255) deepest = d + 1;
+          }
+        return deepest;
+      };
+      for (const side of Object.keys(EDGE) as BackingSide[]) {
+        const edge = EDGE[side];
+        expect(band(tileset, edge, tileset.width / T, side), `${biome}: casilla ${edge}`).toBeLessThanOrEqual(PX);
+        for (const v of (layout?.edges?.[String(edge)] ?? []) as number[]) {
+          expect(band(detail!, v, layout.columns, side), `${biome}: variante ${v} de la casilla ${edge}`).toBeLessThanOrEqual(PX);
+        }
+      }
+    });
+  }
+});
+
+describe('breakableBacking: las franjas de un bloque (S130)', () => {
+  it('una franja por vecina sólida, dentro de ella y pegada al bloque; ni el aire ni otro rompible llevan', () => {
+    // Bloque de 2 casillas en (16,16) y (32,16): piso abajo de las dos, techo arriba de la primera, pared a la derecha.
+    const solid = new Set(['16,32', '32,32', '16,0', '48,16']);
+    const strips = breakableBacking(
+      [
+        [16, 16],
+        [32, 16],
+      ],
+      (x, y) => solid.has(`${x},${y}`),
+      16,
+      8,
+    );
+    expect(strips).toEqual([
+      { cellX: 16, cellY: 16, side: 'above', x: 16, y: 8, width: 16, height: 8 },
+      { cellX: 16, cellY: 16, side: 'below', x: 16, y: 32, width: 16, height: 8 },
+      { cellX: 32, cellY: 16, side: 'below', x: 32, y: 32, width: 16, height: 8 },
+      { cellX: 32, cellY: 16, side: 'right', x: 48, y: 16, width: 8, height: 16 },
+    ]);
+    expect(breakableBacking([[16, 16]], () => true, 16, 0)).toEqual([]);
+  });
+
+  it('el color de la franja de la roca del tileset: el que más se repite (el barro, no la grieta)', () => {
+    expect(mostFrequentColor([0x111111, 0x5a4030, 0x5a4030, 0xd0b080, 0x5a4030])).toBe(0x5a4030);
+    expect(mostFrequentColor([])).toBeNull();
+  });
+
+  it('de dónde sale el color: las filas o columnas del bloque que dan a la vecina', () => {
+    expect(backingSource('below', 16, 8)).toEqual({ x: 0, y: 8, width: 16, height: 8 });
+    expect(backingSource('above', 16, 8)).toEqual({ x: 0, y: 0, width: 16, height: 8 });
+    expect(backingSource('left', 16, 3)).toEqual({ x: 0, y: 0, width: 3, height: 16 });
+    expect(backingSource('right', 16, 3)).toEqual({ x: 13, y: 0, width: 3, height: 16 });
+  });
 });

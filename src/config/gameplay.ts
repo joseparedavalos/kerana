@@ -132,6 +132,18 @@ export const GAMEPLAY = {
     brittleStrandColor: 0x8e6a32,
     brittleTieColor: 0xf0deaa,
     /**
+     * S130: el respaldo al pie de los rompibles (pendiente 81). El autotile deja el borde de la vecina sólida hacia el
+     * bloque (puntas de pasto, muescas del techo) y entre los dos se veía el fondo. Detrás de la vecina, en `px` píxeles
+     * desde el borde que comparte con el bloque, va el material del bloque (a `depth`, debajo de Ground y encima de los
+     * fondos); se ve solo por los huecos del borde y se borra al romperse. 8 cubre las bandas más hondas medidas (7 px, el
+     * techo de l4). `rockShadowColor`: el canto de abajo y de la derecha de la roca gris (su grieta sobre el gris).
+     */
+    backing: {
+      px: 8,
+      depth: -0.5,
+      rockShadowColor: 0x45495d,
+    },
+    /**
      * Liana (se corta con el tajo normal). S129: dibujada en pixel art (`src/entities/lianaPaint.ts`): el dibujo sube
      * `rootRows` por encima del cuerpo (las raíces, dentro de la roca del techo); el cuerpo de choque no cambia. Al
      * cortarla, el muñón queda colgando (corte en la fila `cutAt` del cuerpo) y el resto cae `fallPx` en `fallMs`
@@ -1627,6 +1639,22 @@ export const GAMEPLAY = {
       selva: {
         source: 'tileset' as const,
         artRows: 12,
+      },
+      /**
+       * S130: lo mismo para cerro (l1) y estero (l2), 11 filas con el canto de abajo, y pueblo (l4), 9 con el borde del
+       * tablón. Campo, montaña y ciudad miden 6 y se ven enteras sin entrada.
+       */
+      cerro: {
+        source: 'tileset' as const,
+        artRows: 11,
+      },
+      estero: {
+        source: 'tileset' as const,
+        artRows: 11,
+      },
+      pueblo: {
+        source: 'tileset' as const,
+        artRows: 9,
       },
     },
   },
