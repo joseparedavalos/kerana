@@ -25,7 +25,7 @@ describe('la losa móvil del cielo (S118)', () => {
     expect(platformPieces(48, 16)).toEqual([PLATFORM_TILES.left, PLATFORM_TILES.center, PLATFORM_TILES.right]);
     expect(platformPieces(48, 16, { left: 113, center: 114, right: 115 })).toEqual([113, 114, 115]);
     expect(platformPieces(16, 16, { left: 113, center: 114, right: 115 })).toEqual([114]);
-    expect(Object.keys(GAMEPLAY.mover.looks)).toEqual(['cielo', 'selva']);
+    expect(Object.keys(GAMEPLAY.mover.looks)).toEqual(['cielo', 'selva', 'cerro', 'estero', 'pueblo']);
   });
 
   it('S126: la móvil de la selva usa el tablón del tileset entero (12 filas), como la fija, sin brillo', () => {
@@ -34,6 +34,20 @@ describe('la losa móvil del cielo (S118)', () => {
     expect(selva.artRows).toBe(12);
     expect(selva.artRows).toBeGreaterThanOrEqual(GAMEPLAY.mover.thickness);
     expect('glow' in selva).toBe(false);
+  });
+
+  it('S130: cerro, estero y pueblo usan el tablón del tileset entero (11, 11 y 9 filas), sin brillo', () => {
+    const { cerro, estero, pueblo } = GAMEPLAY.mover.looks;
+    for (const [look, rows] of [
+      [cerro, 11],
+      [estero, 11],
+      [pueblo, 9],
+    ] as const) {
+      expect(look.source).toBe('tileset');
+      expect(look.artRows).toBe(rows);
+      expect(look.artRows).toBeGreaterThanOrEqual(GAMEPLAY.mover.thickness);
+      expect('glow' in look).toBe(false);
+    }
   });
 
   it('el brillo de abajo: más ancho que la losa, denso arriba al centro y transparente en el borde', () => {

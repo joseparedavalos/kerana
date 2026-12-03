@@ -50,7 +50,8 @@ export function carryRiders(riders: readonly Phaser.Physics.Arcade.Body[], d: Mo
  * S118: con `art` (la losa del cielo), las piezas y el alto de arte vienen de ahí y no se repite la última fila.
  */
 function platformTexture(scene: Phaser.Scene, tileset: string, width: number, art?: MoverArt): string | null {
-  const key = art ? `mover_${art.texture}_${width}` : `mover_${tileset}_${width}`;
+  // S130: la vitrina usa el tileset solo como fuente del arte: la clave lleva las filas para no pisar la de 6.
+  const key = art ? `mover_${art.texture}_${art.look.artRows}_${width}` : `mover_${tileset}_${width}`;
   if (scene.textures.exists(key)) return key;
   const source = art ? art.texture : tileset;
   if (!scene.textures.exists(source)) return null;

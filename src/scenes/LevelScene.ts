@@ -1891,16 +1891,20 @@ export class LevelScene extends Phaser.Scene {
 
   /**
    * S118: el aspecto propio de la plataforma móvil del bioma (`GAMEPLAY.mover.looks`; en Yvága, la losa de piedra de la
-   * hoja de detalle con su brillo; S126, en la selva, el tablón entero del tileset). Sin entrada para el bioma o sin la
-   * hoja, undefined: las casillas 16 a 18 de siempre, en 6 filas.
+   * hoja de detalle con su brillo; S126, en la selva, el tablón entero del tileset; S130, también cerro, estero y
+   * pueblo). Sin entrada para el bioma, o sin la hoja cuando el aspecto sale de ella, undefined: las casillas 16 a 18 de
+   * siempre, en 6 filas.
    */
   private moverArt(): MoverArt | undefined {
     const look = (GAMEPLAY.mover.looks as Partial<Record<string, MoverLook>>)[this.def.biome];
-    if (!look || !this.terrainDetail) return undefined;
-    // S126: las casillas 16 a 18 de la textura combinada (son las del tileset), con todas sus filas de arte.
+    if (!look) return undefined;
+    // S126: las casillas 16 a 18 de la textura combinada (son las del tileset), con todas sus filas de arte. S130: sin hoja
+    // de detalle (la vitrina), las del tileset solo, que son las mismas.
     if (look.source === 'tileset') {
-      return { texture: this.terrainDetail.key, pieces: PLATFORM_TILES, look, flashes: () => SaveManager.current.settings.flashes };
+      const texture = this.terrainDetail?.key ?? tilesetKey(this.def.biome);
+      return { texture, pieces: PLATFORM_TILES, look, flashes: () => SaveManager.current.settings.flashes };
     }
+    if (!this.terrainDetail) return undefined;
     const pieces = this.terrainDetail.layout.mover;
     if (!pieces) return undefined;
     const first = TILESET_COLUMNS * TILESET_ROWS;

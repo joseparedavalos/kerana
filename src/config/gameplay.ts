@@ -1628,6 +1628,22 @@ export const GAMEPLAY = {
         source: 'tileset' as const,
         artRows: 12,
       },
+      /**
+       * S130: lo mismo para cerro (l1) y estero (l2), 11 filas con el canto de abajo, y pueblo (l4), 9 con el borde del
+       * tablón. Campo, montaña y ciudad miden 6 y se ven enteras sin entrada.
+       */
+      cerro: {
+        source: 'tileset' as const,
+        artRows: 11,
+      },
+      estero: {
+        source: 'tileset' as const,
+        artRows: 11,
+      },
+      pueblo: {
+        source: 'tileset' as const,
+        artRows: 9,
+      },
     },
   },
 
