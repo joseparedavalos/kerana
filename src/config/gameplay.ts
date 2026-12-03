@@ -1969,6 +1969,135 @@ export const GAMEPLAY = {
       twinkle: { periodMs: [2200, 3600], offsetMs: 1370, flashMs: 420 },
       rays: { length: 22, color: 0xfff0b8, spinMs: 9000 },
     },
+    /**
+     * S132: el dibujo de los ataques de Tau (tauFxPaint.ts, TauFx.ts), pintado una vez a `detail` píxeles por unidad.
+     * Solo cómo se ven: dónde dañan, cuánto y cuándo, igual que antes (las cajas son las de `noteRadius`, `sweepHeight`,
+     * los ecos de siempre y `smokeTiles`). Con «Destellos» apagado: sin chispas, jirones ni bocanadas, y nada titila.
+     * Las paletas salen del juego: el cian de las notas (`noteColor` y la runa de Yvága), el rojo de los ojos de Tau
+     * (`eyeColor`), el oro de la estrella encendida (`starLook.lit`), el violeta del sprite `tau_true` y el lila del
+     * cristal y la bruma de Yvága (`tools/lib/cielo-art.mjs`).
+     */
+    fx: {
+      detail: 2,
+      /** Notas de la flauta: negras y corcheas cian, con brillo del tamaño de la caja de daño y una estela corta. */
+      note: {
+        /** Del contorno a la luz: el violeta del cristal, la runa de Yvága, `noteColor` y blanco. */
+        ramp: [0x231c47, 0x3d8fa3, 0x6fc8d2, 0x9fe0ff, 0xb7f1ef, 0xffffff],
+        /** Brillo: disco del radio de la caja de daño (`noteRadius`), con un aro claro en el borde que daña. */
+        glow: { colors: [0x3d8fa3, 0xb7f1ef], alphas: [0.12, 0.32, 0.55], rim: 0.75, breathMs: 180, breath: [0.75, 1] },
+        /** Estela: largo (unidades) y alfa. */
+        trail: { length: 11, alpha: 0.7 },
+        /** Giran un poco al volar: grados a cada lado y período (ms). */
+        rockDeg: 16,
+        rockMs: 560,
+        /** Al chocar (piso o Kerana): destellitos cian. */
+        sparks: { count: 4, lifeMs: [180, 320], speed: [25, 60] },
+      },
+      /** Rayos rojos: relámpago quebrado con la cabeza caliente adelante (la caja de daño) y chispas al nacer y al chocar. */
+      bolt: {
+        /** De lo oscuro a lo caliente, desde `eyeColor`: sombra de la noche, rojo, `eyeColor`, coral, marfil, blanco. */
+        ramp: [0x3a0a1c, 0x7a1830, 0xb82c3c, 0xe04848, 0xff8070, 0xffc8b0, 0xfff4ec],
+        /** Largo total (unidades), cuántas formas y cada cuánto cambia de forma (ms; quieto sin «Destellos»). */
+        length: 26,
+        variants: 4,
+        flickerMs: 70,
+        glow: { colors: [0xb82c3c, 0xff8070], alphas: [0.1, 0.26, 0.45], rim: 0.6 },
+        sparksBirth: { count: 6, lifeMs: [160, 300], speed: [40, 90] },
+        sparksHit: { count: 10, lifeMs: [200, 420], speed: [50, 120], gravity: 220 },
+      },
+      /** Rayo de la estrella encendida (no daña): relámpago quebrado del oro de la estrella, con chispas arriba y abajo. */
+      beam: {
+        width: 12,
+        /** Alto pintado (unidades): el más alto (la estrella de la fila 20); los otros se recortan desde arriba. */
+        height: 324,
+        variants: 3,
+        flickerMs: 60,
+        /** Del oro de la estrella encendida a `beamColor`. */
+        ramp: [0x6a3a12, 0xc27c22, 0xf2c14e, 0xffe08a, 0xfff2c0, 0xffffff],
+        sparks: { count: 12, lifeMs: [220, 480], speed: [40, 110], gravity: 160 },
+      },
+      /**
+       * Melodía (hipnosis): el aro que hipnotiza (radio y banda de siempre) es una vuelta de espiral en trazos que gira
+       * más cuanto más se abre; va de r + paso / 2 a r − paso / 2 y el paso (`spiralPitch`) no pasa de dos veces
+       * `melodyBandPx`, así que todo el trazo cae en la banda que hipnotiza. Detrás, ondas en espiral que nacen en el centro y se repiten mientras dura. Lila y rosa: no es
+       * una nota (no daña).
+       */
+      ring: {
+        ramp: [0x3d3478, 0x6656ac, 0xc89be2, 0xe2a1c4, 0xcbc2f4, 0xf4f0ff],
+        /** Separación entre trazos del aro (unidades) y cuántos como máximo. */
+        dashSpacing: 9,
+        maxDashes: 84,
+        /** Giro: grados por unidad de radio (el aro se tuerce al abrirse). */
+        twistDegPerUnit: 1.6,
+        /** Paso de la espiral del aro (unidades por vuelta, centrado en el radio: ≤ 2 × `melodyBandPx`) y de las ondas (fracción del radio). */
+        spiralPitch: 18,
+        wavePitch: 0.4,
+        /** Ondas que se repiten: cuántas a la vez, período (ms) y separación entre trazos (unidades). */
+        waves: 2,
+        waveMs: 420,
+        waveSpacing: 13,
+        maxWaveDots: 56,
+      },
+      /**
+       * Humo de la fase 3: dos tiras que se repiten a lo ancho y corren en sentidos contrarios (las ondas). El cuerpo
+       * espeso llega justo al alto que daña (`smokeTiles`), con una cresta clara ahí; arriba, el borde deshilachado y
+       * tramado (no daña) y jirones que suben. En el aviso sube desde abajo hasta la cresta.
+       */
+      smoke: {
+        /** Del fondo a la cresta: el violeta del sprite `tau_true` y `smokeColor`. */
+        ramp: [0x100848, 0x200860, 0x381088, 0x6a2e8f, 0x7838c8, 0xa070e0, 0xd1c6ec],
+        tileWidth: 160,
+        /** Lo deshilachado sobre la cresta (unidades): atrás más alto, adelante más bajo. */
+        fringeBack: 12,
+        fringeFront: 8,
+        /** De la tira de atrás solo se dibuja el borde y este cuerpo bajo su cresta (unidades); el resto lo tapa la de adelante. */
+        backBody: 10,
+        /** Alfa del cuerpo (atrás, adelante) y de los tres escalones del borde. */
+        bodyAlpha: [0.45, 0.72],
+        fringeAlphas: [0.2, 0.4, 0.62],
+        /** Corren (unidades por segundo) y se mecen (unidades, ms). */
+        scroll: [-9, 15],
+        bob: { amp: 1.5, periodMs: 1700 },
+        /** En el aviso: de cuántas unidades más abajo sube y con qué alfa. */
+        riseFrom: 22,
+        warnAlpha: 0.45,
+        /** Jirones que suben de la cresta: cada cuánto (ms), vida, subida (unidades/s). */
+        wisps: { everyMs: 120, lifeMs: [900, 1500], rise: [10, 22], drift: 8 },
+      },
+      /**
+       * Ecos de la fase 2: el sprite de cada hijo teñido de sombra violeta (los tonos del sprite `tau_true`, según la luz
+       * del original), con un borde de su color de `ECHO_COLORS` (y un halo tenue por fuera) y humo que se desprende.
+       * Aparecen y se van con una bocanada.
+       */
+      echo: {
+        shadow: [0x080030, 0x180858, 0x301078, 0x481898, 0x6020b0],
+        /** Alfa del halo de color por fuera del borde. */
+        haloAlpha: 0.4,
+        /** Mbói Tu'i se hunde en las nubes (unidades) y su barrida arrastra una banda de humo del tamaño de la caja. */
+        mboiSink: 2,
+        /** Jirones que se desprenden mientras se ve (ms entre uno y otro) y bocanadas al aparecer y al irse. */
+        wispEveryMs: 110,
+        puffs: 18,
+        puffLifeMs: [420, 760],
+        puffSpeed: [8, 30],
+        /** Escala de cada grumo al nacer y al apagarse (sobre su tamaño pintado). */
+        puffScale: [1.3, 2.2],
+      },
+      /** Fase 3: halo y borde de luz fría detrás de `tau_true`, para que se lea contra la noche (el fondo, igual). */
+      trueGlow: {
+        /** Halo (radio en unidades antes de crecer con la fase; colores y alfas de los escalones). */
+        radius: 30,
+        colors: [0x3d3478, 0x988ad8],
+        alphas: [0.1, 0.2, 0.32],
+        breathMs: 1300,
+        breath: [0.8, 1],
+        /** Borde: el píxel de afuera claro y el siguiente tenue. */
+        rim: [0xcbc2f4, 0x6fc8d2],
+        rimAlpha: [0.9, 0.4],
+      },
+      /** Bocanadas y jirones (Tau entero): tamaños pintados (unidades) y paleta (sombra a luz). */
+      puff: { sizes: [10, 7, 5], ramp: [0x200860, 0x381088, 0x6a2e8f, 0x7838c8, 0xa070e0] },
+    },
   },
 
   /** Enjambre de abejas (GDD §5.2 Swarm): se dibuja con partículas. */

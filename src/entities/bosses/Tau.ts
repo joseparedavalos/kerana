@@ -19,6 +19,7 @@ import {
   type TauForm,
 } from './tauLogic';
 import { STAR_K, TauStars } from './TauStars';
+import { TauFx } from './TauFx';
 
 const CFG = GAMEPLAY.tau;
 const TILE = 16;
@@ -37,10 +38,12 @@ function phaseScale(phase: number): number {
 }
 
 interface Shot {
+  /** Pieza de referencia (no se dibuja desde S132): su posición es la de la caja de daño. */
   arc: Phaser.GameObjects.Arc;
   vx: number;
   vy: number;
   active: boolean;
+  kind: 'note' | 'bolt';
 }
 
 /** El joven de la flauta (placeholder por código): pelo oscuro, camisa clara, flauta y la marca. */
@@ -80,6 +83,8 @@ export class Tau extends Boss {
   private readonly smokeRect: Phaser.GameObjects.Rectangle;
   private readonly beam: Phaser.GameObjects.Rectangle;
   private readonly shots: Shot[] = [];
+  /** S132: el dibujo de los ataques (las piezas de arriba quedan como referencia de la lógica y no se dibujan). */
+  private readonly fx: TauFx;
   private readonly timers: Phaser.Time.TimerEvent[] = [];
   private readonly bodyRect = new Phaser.Geom.Rectangle();
   private readonly shotRect = new Phaser.Geom.Rectangle();
@@ -134,7 +139,7 @@ export class Tau extends Boss {
     }
     this.ring = scene.add.circle(0, 0, 10).setStrokeStyle(3, CFG.noteColor).setDepth(6).setVisible(false);
     for (let i = 0; i < SHOT_POOL; i++) {
-      this.shots.push({ arc: scene.add.circle(0, 0, CFG.noteRadius, CFG.noteColor).setDepth(8).setVisible(false), vx: 0, vy: 0, active: false });
+      this.shots.push({ arc: scene.add.circle(0, 0, CFG.noteRadius, CFG.noteColor).setDepth(8).setVisible(false), vx: 0, vy: 0, active: false, kind: 'note' });
     }
     this.smokeFx = scene.add.particles(0, 0, 'fx_particle', {
       speedX: { min: -20, max: 20 },
@@ -147,6 +152,23 @@ export class Tau extends Boss {
       emitting: false,
     });
     this.smokeFx.setDepth(4);
+    // S132: las balas, el aro, el humo y el rayo se dibujan en TauFx; acá quedan solo para la lógica (y el smoke).
+    for (const part of [...this.shots.map((s) => s.arc), this.ring, this.smokeRect, this.beam]) part.removeFromDisplayList();
+    this.fx = new TauFx(scene, {
+      shots: this.shots,
+      ring: this.ring,
+      ringRadius: () => this.ringState.r,
+      ringActive: () => this.ringActive,
+      smoke: this.smokeRect,
+      beam: this.beam,
+      echoes: this.echoes,
+      sweeping: () => this.sweepActive,
+      core: this.core,
+      trueSprite: this.trueSkin?.sprite,
+      playerX: () => this.ctx.playerX(),
+      floorY: ctx.floorY,
+      arena: ctx.arena,
+    });
     this.resetVisuals();
   }
 
@@ -212,6 +234,7 @@ export class Tau extends Boss {
         // El humo empieza a subir por las nubes; la estrella más cercana a Kerana se enciende.
         this.smokeRect.setVisible(true).setAlpha(0);
         this.scene.tweens.add({ targets: this.smokeRect, alpha: 0.3, duration: 400 });
+        this.fx.smokeWarn(this.brain.msLeft);
         this.lightStar(pickLitStar(this.starCenters, this.ctx.playerX(), this.litStar));
         this.ctx.sfx('laugh');
         break;
@@ -226,7 +249,7 @@ export class Tau extends Boss {
   private activate(id: string, activeMs: number): void {
     switch (id) {
       case 'notes':
-        this.fireShots(CFG.notesPerAttack, activeMs, CFG.noteSpeed, CFG.noteColor, 'whistle');
+        this.fireShots(CFG.notesPerAttack, activeMs, CFG.noteSpeed, 'note');
         break;
       case 'melody':
         this.playMelody(activeMs);
@@ -251,10 +274,11 @@ export class Tau extends Boss {
       case 'smoke':
         this.smokeActive = true;
         this.smokeRect.setAlpha(0.8);
+        this.fx.smokeOn();
         this.ctx.shake(200, 0.004);
         break;
       case 'bolts':
-        this.fireShots(CFG.boltsPerAttack, activeMs, CFG.boltSpeed, CFG.boltColor, 'throw');
+        this.fireShots(CFG.boltsPerAttack, activeMs, CFG.boltSpeed, 'bolt');
         break;
     }
   }
@@ -268,6 +292,7 @@ export class Tau extends Boss {
       const arena = this.ctx.arena;
       const { x, y } = pullSpot(this.starBoxes, i, this.trueExtents(), CFG.trueClearPx, arena.left, arena.right, CFG.pullOverlapPx);
       this.beam.setVisible(true).setAlpha(0.9).setPosition(cx, this.ctx.arena.top).setSize(4, this.starTops[i] - this.ctx.arena.top);
+      this.fx.beamFired(cx, this.ctx.arena.top, this.starTops[i]);
       this.scene.tweens.add({ targets: this.beam, alpha: 0, duration: 600, onComplete: () => this.beam.setVisible(false) });
       this.moveTo(x, y, 300);
       this.ctx.sfx('staffFlash');
@@ -300,6 +325,7 @@ export class Tau extends Boss {
     }
     shadow.setPosition(x, y).setVisible(true).setAlpha(0);
     this.scene.tweens.add({ targets: shadow, alpha: 0.75, duration: 300 });
+    this.fx.echoPuff(id);
     this.ctx.sfx('laugh');
   }
 
@@ -321,24 +347,30 @@ export class Tau extends Boss {
     this.ringHit = false;
     this.ringState.r = 8;
     this.ring.setPosition(this.body.x, this.bodyMidY()).setVisible(true).setAlpha(1);
+    this.fx.ringStarted();
     this.scene.tweens.killTweensOf(this.ringState);
     this.scene.tweens.add({ targets: this.ringState, r: CFG.melodyRadius, duration: activeMs, ease: 'Sine.easeOut' });
     this.ctx.sfxAt('hypnosis', this.body.x);
   }
 
-  private fireShots(count: number, activeMs: number, speed: number, color: number, sfx: 'whistle' | 'throw'): void {
+  private fireShots(count: number, activeMs: number, speed: number, kind: Shot['kind']): void {
     const gap = activeMs / count;
+    const sfx = kind === 'note' ? 'whistle' : 'throw';
+    const color = kind === 'note' ? CFG.noteColor : CFG.boltColor;
     for (let i = 0; i < count; i++) {
       this.timers.push(
         this.scene.time.delayedCall(i * gap, () => {
-          const shot = this.shots.find((s) => !s.active);
-          if (!shot) return;
+          const index = this.shots.findIndex((s) => !s.active);
+          if (index < 0) return;
+          const shot = this.shots[index];
           const from = this.markPosition(this.tmp);
           const angle = Phaser.Math.Angle.Between(from.x, from.y, this.ctx.playerX(), this.ctx.playerY() - 16);
           shot.vx = Math.cos(angle) * speed;
           shot.vy = Math.sin(angle) * speed;
           shot.active = true;
+          shot.kind = kind;
           shot.arc.setPosition(from.x, from.y).setFillStyle(color).setVisible(true);
+          this.fx.shotFired(index);
           this.ctx.sfxAt(sfx, from.x);
         }),
       );
@@ -350,12 +382,14 @@ export class Tau extends Boss {
   private updateShots(deltaMs: number): void {
     const dt = deltaMs / 1000;
     const arena = this.ctx.arena;
-    for (const shot of this.shots) {
-      if (!shot.active) continue;
+    this.shots.forEach((shot, i) => {
+      if (!shot.active) return;
       shot.arc.x += shot.vx * dt;
       shot.arc.y += shot.vy * dt;
+      // Contra las nubes, choca (chispas); fuera de la arena, se va sin más.
+      if (shot.arc.y >= this.ctx.floorY && arena.contains(shot.arc.x, this.ctx.floorY - 1)) this.fx.shotImpact(i, shot.arc.x, this.ctx.floorY);
       if (!arena.contains(shot.arc.x, shot.arc.y) || shot.arc.y >= this.ctx.floorY) this.hideShot(shot);
-    }
+    });
   }
 
   private hideShot(shot: Shot): void {
@@ -379,13 +413,15 @@ export class Tau extends Boss {
     this.ring.setVisible(false);
     if (this.smokeActive || this.smokeRect.visible) {
       this.smokeActive = false;
+      this.fx.smokeOff();
       this.scene.tweens.killTweensOf(this.smokeRect);
       this.scene.tweens.add({ targets: this.smokeRect, alpha: 0, duration: 300, onComplete: () => this.smokeRect.setVisible(false) });
     }
     this.sweepActive = false;
     this.sweepEcho = undefined;
-    for (const shadow of Object.values(this.echoes)) {
+    for (const [id, shadow] of Object.entries(this.echoes)) {
       if (!shadow.visible) continue;
+      this.fx.echoPuff(id);
       this.scene.tweens.killTweensOf(shadow);
       this.scene.tweens.add({ targets: shadow, alpha: 0, duration: 300, onComplete: () => shadow.setVisible(false) });
     }
@@ -482,10 +518,12 @@ export class Tau extends Boss {
 
   hurtsPlayer(playerRect: Phaser.Geom.Rectangle): boolean {
     if (this.brain.state === 'defeated') return false;
-    for (const shot of this.shots) {
+    for (let i = 0; i < this.shots.length; i++) {
+      const shot = this.shots[i];
       if (!shot.active) continue;
       const r = CFG.noteRadius;
       if (Phaser.Geom.Rectangle.Overlaps(this.shotRect.setTo(shot.arc.x - r, shot.arc.y - r, r * 2, r * 2), playerRect)) {
+        this.fx.shotImpact(i, shot.arc.x, shot.arc.y);
         this.hideShot(shot);
         return true;
       }
@@ -523,6 +561,7 @@ export class Tau extends Boss {
     if (this.brain.phase !== this.appliedPhase && this.brain.state !== 'defeated') this.enterPhase(this.brain.phase);
     this.updateShots(deltaMs);
     if (this.ringActive) this.ring.setRadius(this.ringState.r);
+    this.fx.update(deltaMs);
     if (this.form === 'true') {
       // Sin estirar el humo (S94): con el tamaño entero, cada píxel del arte queda parejo; el sprite ya se mueve solo.
       const sway = Math.sin(this.scene.time.now / 400) * 2;
@@ -555,6 +594,7 @@ export class Tau extends Boss {
     this.ring.setVisible(false);
     this.smokeRect.setVisible(false);
     this.beam.setVisible(false);
+    this.fx?.reset();
     this.smokeFx.stopFollow();
     this.smokeFx.emitting = false;
     this.core.setVisible(false).setAlpha(0.85);
