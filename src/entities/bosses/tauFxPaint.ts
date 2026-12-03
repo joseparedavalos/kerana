@@ -2,7 +2,7 @@ import { GAMEPLAY } from '../../config/gameplay';
 import { type AtlasFrame, bayer, clamp, hash, makePixels, mix, put, type Pixels } from '../../systems/pixelArt';
 
 // El dibujo de los ataques de Tau (S132), pintado una vez a `fx.detail` píxeles por unidad: notas, rayos, el rayo de la
-// estrella, el aro de la hipnosis, el humo de la fase 3, bocanadas y jirones, el halo de la forma real, y las sombras de
+// estrella, el aro de la hipnosis, el humo de la fase 3, bocanadas y jirones, y las sombras de
 // los ecos y el borde de luz de `tau_true` (estas dos, a partir de los píxeles de los sprites). Lógica pura: TauFx.ts
 // sube las texturas y mueve las piezas. Ninguna de estas medidas cambia una caja de daño.
 const CFG = GAMEPLAY.tau;
@@ -21,7 +21,6 @@ export const FX_FRAMES = {
   spark: (family: SparkFamily, i: number) => `spark_${family}_${i}`,
   puff: (i: number) => `puff_${i}`,
   wisp: (i: number) => `wisp_${i}`,
-  trueHalo: 'true_halo',
 } as const;
 
 export type SparkFamily = 'note' | 'bolt' | 'beam';
@@ -554,24 +553,6 @@ export function repeatStrip(strip: Pixels, periods: number, rows = strip.height)
   return out;
 }
 
-/** Halo redondo de luz fría (radio en unidades), en escalones de alfa con el tramado solo entre escalones. */
-export function paintSoftHalo(radius: number, colors: readonly number[], alphas: readonly number[]): Pixels {
-  const r = Math.round(radius * D);
-  const size = r * 2 + 1;
-  const p = makePixels(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = 1 - Math.hypot(x - r, y - r) / r;
-      if (d <= 0) continue;
-      const v = d + bayer(x, y) * 0.07;
-      const level = v > 0.55 ? 2 : v > 0.25 ? 1 : v > 0.04 ? 0 : -1;
-      if (level < 0) continue;
-      put(p, x, y, mix(colors[0], colors[1], clamp(d * 1.5, 0, 1)), Math.round(alphas[level] * 255));
-    }
-  }
-  return p;
-}
-
 export interface SilhouetteRing {
   color: number;
   alpha: number;
@@ -650,7 +631,6 @@ export function fxAtlasFrames(): AtlasFrame[] {
     { name: FX_FRAMES.boltGlow, px: paintGlow(CFG.noteRadius + 1, B.glow.colors, B.glow.alphas, B.glow.rim) },
     { name: FX_FRAMES.dash(0), px: paintDash(0) },
     { name: FX_FRAMES.dash(1), px: paintDash(1) },
-    { name: FX_FRAMES.trueHalo, px: paintSoftHalo(FX.trueGlow.radius, FX.trueGlow.colors, FX.trueGlow.alphas) },
   ];
   for (let i = 0; i < B.variants; i++) frames.push({ name: FX_FRAMES.bolt(i), px: paintBolt(i) });
   const families: [SparkFamily, readonly number[]][] = [

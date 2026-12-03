@@ -170,7 +170,7 @@ describe('Tau (S132): la paleta sale del juego', () => {
     const frames = fxAtlasFrames();
     const names = frames.map((f) => f.name);
     expect(new Set(names).size).toBe(names.length);
-    for (const name of [FX_FRAMES.quarter, FX_FRAMES.eighth, FX_FRAMES.noteGlow, FX_FRAMES.boltGlow, FX_FRAMES.trueHalo, FX_FRAMES.bolt(0), FX_FRAMES.beam(0)])
+    for (const name of [FX_FRAMES.quarter, FX_FRAMES.eighth, FX_FRAMES.noteGlow, FX_FRAMES.boltGlow, FX_FRAMES.bolt(0), FX_FRAMES.beam(0)])
       expect(names).toContain(name);
     for (const f of frames) expect(opaque(f.px), f.name).toBeGreaterThan(0);
   });

@@ -119,8 +119,8 @@ const frac = (v: number): number => v - Math.floor(v);
 /**
  * El dibujo de los ataques de Tau (S132): notas con brillo, estela y vaivén; rayos rojos quebrados con chispas al nacer
  * y al chocar; el rayo dorado de la estrella; el aro de la hipnosis en espiral con ondas; el humo de la fase 3 en dos
- * tiras que corren, con cresta y jirones; las sombras de los tres hijos con borde de color, humo y bocanadas; y el halo
- * y el borde de luz fría de la forma real. Solo dibujo: Tau.ts sigue moviendo sus piezas de referencia (las balas, el
+ * tiras que corren, con cresta y jirones; las sombras de los tres hijos con borde de color, humo y bocanadas; y el borde
+ * de luz fría de la forma real. Solo dibujo: Tau.ts sigue moviendo sus piezas de referencia (las balas, el
  * aro, el humo, el rayo, las sombras), que dejan de dibujarse, y de ahí salen las cajas de daño de siempre. Todo se crea
  * una vez; en cada cuadro solo se mueve. Con «Destellos» apagado: sin chispas, jirones ni bocanadas, y nada titila.
  */
@@ -145,7 +145,6 @@ export class TauFx {
   private readonly beam: Phaser.GameObjects.Image;
   private readonly sweepBand?: Phaser.GameObjects.Image;
   private readonly echoLooks: Record<string, EchoLook> = {};
-  private readonly halo: Phaser.GameObjects.Image;
   private readonly rim?: Phaser.GameObjects.Sprite;
   private readonly beamH: number;
   private smokeState: 'off' | 'warn' | 'on' | 'fade' = 'off';
@@ -271,10 +270,9 @@ export class TauFx {
       uploadPixels(scene, 'tau_sweep_band', paintSweepBand(mboi.width, CFG.sweepHeight, mboi.strokeColor));
       this.sweepBand = scene.add.image(0, 0, 'tau_sweep_band').setOrigin(0.5, 1).setScale(K).setDepth(6.15).setVisible(false);
     }
-    // La forma real: halo y borde de luz fría detrás del sprite.
-    this.halo = scene.add.image(0, 0, ATLAS, FX_FRAMES.trueHalo).setDepth(4.8).setVisible(false);
+    // La forma real: borde de luz fría detrás del sprite.
     if (src.trueSprite) this.rim = this.makeRim(src.trueSprite);
-    // El halo y el borde copian al sprite de la forma real después de que este se acomoda (SpriteSkin, en POST_UPDATE).
+    // El borde copia al sprite de la forma real después de que este se acomoda (SpriteSkin, en POST_UPDATE).
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.updateTrue, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.updateTrue, this));
   }
@@ -321,10 +319,10 @@ export class TauFx {
       const px = spritePixels(scene, key);
       if (!px) return undefined;
       const f0 = scene.textures.get(key).get(0);
-      const G = FX.trueGlow;
+      const G = FX.trueRim;
       const rim = paintSilhouette(px, f0.cutWidth, f0.cutHeight, [], [
-        { color: G.rim[0], alpha: G.rimAlpha[0] },
-        { color: G.rim[1], alpha: G.rimAlpha[1] },
+        { color: G.colors[0], alpha: G.alphas[0] },
+        { color: G.colors[1], alpha: G.alphas[1] },
       ]);
       if (!uploadLike(scene, texKey, rim, key)) return undefined;
     }
@@ -404,7 +402,6 @@ export class TauFx {
     this.beam.setVisible(false);
     this.sweepBand?.setVisible(false);
     for (const l of Object.values(this.echoLooks)) l.sprite.setVisible(false);
-    this.halo.setVisible(false);
     this.rim?.setVisible(false);
     for (const e of [...Object.values(this.sparks), this.smokeWisps, this.echoWisps, this.puffs]) e.killAll();
   }
@@ -648,21 +645,10 @@ export class TauFx {
   }
 
   private updateTrue(): void {
-    const fx = this.flashes();
-    const core = this.src.core;
-    const G = FX.trueGlow;
-    if (!core.visible) {
-      if (this.halo.visible) this.halo.setVisible(false);
+    if (!this.src.core.visible) {
       if (this.rim?.visible) this.rim.setVisible(false);
       return;
     }
-    const breath = fx ? G.breath[0] + (G.breath[1] - G.breath[0]) * (0.5 + 0.5 * Math.sin((this.clock / G.breathMs) * Math.PI * 2)) : 1;
-    const a = Math.min(1, core.alpha / 0.85);
-    this.halo
-      .setPosition(core.x, core.y)
-      .setScale(core.scaleX * K)
-      .setAlpha(a * breath)
-      .setVisible(true);
     const t = this.src.trueSprite;
     if (this.rim && t) {
       this.rim

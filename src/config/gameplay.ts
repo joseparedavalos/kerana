@@ -2083,18 +2083,12 @@ export const GAMEPLAY = {
         /** Escala de cada grumo al nacer y al apagarse (sobre su tamaño pintado). */
         puffScale: [1.3, 2.2],
       },
-      /** Fase 3: halo y borde de luz fría detrás de `tau_true`, para que se lea contra la noche (el fondo, igual). */
-      trueGlow: {
-        /** Halo (radio en unidades antes de crecer con la fase; colores y alfas de los escalones). */
-        radius: 30,
-        colors: [0x3d3478, 0x988ad8],
-        alphas: [0.1, 0.2, 0.32],
-        breathMs: 1300,
-        breath: [0.8, 1],
-        /** Borde: el píxel de afuera claro y el siguiente tenue. */
-        rim: [0xcbc2f4, 0x6fc8d2],
-        rimAlpha: [0.9, 0.4],
-      },
+      /**
+       * Fase 3: un borde de luz fría detrás de `tau_true`, para que se lea contra la noche (el fondo, igual): el píxel de
+       * afuera lila claro y el siguiente cian tenue. (Hubo también un halo redondo; costaba un 2 % de FPS en el celular
+       * emulado, aclaraba el cielo alrededor y el que despega a Tau es el borde: se sacó en S132.)
+       */
+      trueRim: { colors: [0xcbc2f4, 0x6fc8d2], alphas: [0.9, 0.4] },
       /** Bocanadas y jirones (Tau entero): tamaños pintados (unidades) y paleta (sombra a luz). */
       puff: { sizes: [10, 7, 5], ramp: [0x200860, 0x381088, 0x6a2e8f, 0x7838c8, 0xa070e0] },
     },
