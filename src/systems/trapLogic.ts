@@ -10,7 +10,7 @@
 //   - las plataformas móviles son piso en TODO su recorrido, las rejas no existen,
 //     y el viento, la arena del jefe, la salida, las vacas, el inicio y los fuegos cuentan como salida;
 //   - S39: lo que hay que abrir se toma como está: rompible sano = pared, hongo dormido = piso, ofrenda cerrada = pared.
-//     El nivel recalcula cada vez que algo se abre (`TrapMapSource.opened`).
+//     El nivel recalcula cada vez que algo se abre (`TrapMapSource.opened`); desde S131, repartido en varios cuadros.
 // Un piso queda "encerrado" solo si ni con ese modelo exagerado se llega desde él a una salida: el agua honda,
 // las espinas o el fondo del mapa (que ya devuelven a Kerana a tierra firme), la arena o la meta.
 // Un piso por el que se avanza o se pelea normalmente no puede quedar marcado: desde ahí se llega a la arena.
@@ -159,9 +159,27 @@ export class TrapWatch {
   }
 }
 
+/**
+ * S131: el cálculo de la red va por pasos (un generador que cede cada `chunk` unidades de trabajo: celdas de la grilla o
+ * del relleno), para que el nivel lo reparta en varios cuadros (`TrapRecalc`) en vez de frenar el cuadro en que algo se
+ * abre (en l5, 107 a 200 ms con la CPU frenada ×4). Con `chunk` infinito no cede nunca: es la versión de una vez.
+ * Los dos caminos corren el mismo código, así que dan la misma red.
+ */
+export function runSteps<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
 export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
+  return runSteps(findTrapsSteps(grid, reach));
+}
+
+export function* findTrapsSteps(grid: TrapGrid, reach: TrapReach, chunk = Infinity): Generator<void, TrapResult> {
   const { width: w, height: h, cells } = grid;
   const at = (x: number, y: number): number => (x < 0 || x >= w || y >= h ? TrapCell.Solid : y < 0 ? TrapCell.Air : cells[y * w + x]);
+  let work = 0;
 
   // El cuerpo entra con los pies en (x, y) si ninguna de sus filas es suelo.
   const clear = new Uint8Array(w * h);
@@ -170,6 +188,10 @@ export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
       let ok = true;
       for (let k = 0; k < reach.bodyRows && ok; k++) if (at(x, y - k) === TrapCell.Solid) ok = false;
       clear[y * w + x] = ok ? 1 : 0;
+    }
+    if ((work += w) >= chunk) {
+      work = 0;
+      yield;
     }
   }
   const supports = (c: number) => c === TrapCell.Solid || c === TrapCell.Floor || c === TrapCell.Bounce;
@@ -190,6 +212,10 @@ export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
         spans.push({ y, x0: x, x1: x });
       }
     }
+    if ((work += w) >= chunk) {
+      work = 0;
+      yield;
+    }
   }
 
   // Nodos: un tramo (salta `jumpRows`) o un hongo (lanza `bounceRows`). Los hongos van después de los tramos.
@@ -209,7 +235,7 @@ export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
   // Relleno del aire desde un nodo: todo lo conectado sin pasar por encima de la fila `top`.
   const seen = new Int32Array(w * h).fill(-1);
   const queue = new Int32Array(w * h);
-  const fill = (node: number, seeds: [number, number][], top: number): void => {
+  function* fill(node: number, seeds: [number, number][], top: number): Generator<void, void> {
     let head = 0;
     let tail = 0;
     const succ = new Set<number>();
@@ -221,6 +247,10 @@ export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
     };
     for (const [x, y] of seeds) if (clear[y * w + x]) push(x, y);
     while (head < tail) {
+      if (++work >= chunk) {
+        work = 0;
+        yield;
+      }
       const i = queue[head++];
       const x = i % w;
       const y = (i - x) / w;
@@ -245,14 +275,18 @@ export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
       if (!supports(below) && clear[i + w]) push(x, y + 1);
     }
     next[node] = [...succ];
-  };
+  }
 
-  spans.forEach((sp, n) => {
+  for (let n = 0; n < spans.length; n++) {
+    const sp = spans[n];
     const seeds: [number, number][] = [];
     for (let x = sp.x0; x <= sp.x1; x++) seeds.push([x, sp.y]);
-    fill(n, seeds, sp.y - reach.jumpRows);
-  });
-  bounceSeeds.forEach(([x, y], k) => fill(spans.length + k, [[x, y]], y - reach.bounceRows));
+    yield* fill(n, seeds, sp.y - reach.jumpRows);
+  }
+  for (let k = 0; k < bounceSeeds.length; k++) {
+    const [x, y] = bounceSeeds[k];
+    yield* fill(spans.length + k, [[x, y]], y - reach.bounceRows);
+  }
 
   // Libre = llega (en uno o varios pasos) a una salida. Se propaga hacia atrás desde las salidas.
   const prev: number[][] = Array.from({ length: nodeCount }, () => []);
@@ -282,6 +316,46 @@ export function findTraps(grid: TrapGrid, reach: TrapReach): TrapResult {
     for (let x = sp.x0; x <= sp.x1; x++) trapped[sp.y * w + x] = 1;
   });
   return { trapped, spans, trappedSpans, spanAt };
+}
+
+/** Toda la red desde el mapa, por pasos: la grilla (que lee el estado del mapa a medida que avanza) y los encierros. */
+export function* trapNetSteps(src: TrapMapSource, reach: TrapReach, chunk = Infinity): Generator<void, TrapResult> {
+  const grid = yield* trapGridSteps(src, chunk);
+  return yield* findTrapsSteps(grid, reach, chunk);
+}
+
+/**
+ * Recálculo repartido (S131). `start` empieza uno nuevo (y tira el que estaba a medias: el mapa cambió otra vez);
+ * `run` avanza hasta gastar `budgetMs` y devuelve la red cuando termina. Mientras tanto el nivel usa la red vieja.
+ */
+export class TrapRecalc {
+  private job?: Generator<void, TrapResult>;
+
+  get pending(): boolean {
+    return this.job !== undefined;
+  }
+
+  start(job: Generator<void, TrapResult>): void {
+    this.job = job;
+  }
+
+  cancel(): void {
+    this.job = undefined;
+  }
+
+  run(budgetMs: number, now: () => number): TrapResult | undefined {
+    const job = this.job;
+    if (!job) return undefined;
+    const t0 = now();
+    for (;;) {
+      const r = job.next();
+      if (r.done) {
+        this.job = undefined;
+        return r.value;
+      }
+      if (now() - t0 >= budgetMs) return undefined;
+    }
+  }
 }
 
 /** Objeto del mapa en px (como viene de Tiled), con su clase y propiedades. */
@@ -314,14 +388,24 @@ export interface TrapMapSource {
 
 /** Arma la grilla del análisis desde las capas y los objetos del mapa (el mismo JSON de Tiled que carga el nivel). */
 export function trapGridFromMap(src: TrapMapSource): TrapGrid {
+  return runSteps(trapGridSteps(src));
+}
+
+/** `trapGridFromMap` por pasos (S131): cede cada `chunk` celdas leídas de las capas. */
+export function* trapGridSteps(src: TrapMapSource, chunk = Infinity): Generator<void, TrapGrid> {
   const { width: w, height: h, tile } = src;
   const cells = new Uint8Array(w * h);
+  let work = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (src.ground(x, y)) cells[i] = TrapCell.Solid;
       else if (src.platforms(x, y)) cells[i] = TrapCell.Floor;
       else if (src.hazards(x, y) || src.water(x, y)) cells[i] = TrapCell.Escape;
+    }
+    if ((work += w) >= chunk) {
+      work = 0;
+      yield;
     }
   }
   // Recorre los tiles que toca un rectángulo en px.

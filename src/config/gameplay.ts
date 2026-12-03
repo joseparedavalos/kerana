@@ -2128,6 +2128,13 @@ export const GAMEPLAY = {
   trap: {
     /** Espera desde que Kerana pisa un encierro hasta que la red la saca (ms). Da para recoger el premio y probar a salir. */
     waitMs: 4000,
+    /**
+     * S131: cuando algo se abre, la red se recalcula repartida en varios cuadros (antes, entera en el mismo cuadro: en
+     * l5, 107 a 200 ms con la CPU frenada ×4). Tiempo de cálculo por cuadro (ms) y cada cuántas celdas se mira el reloj.
+     * Mientras tanto vale la red vieja y el reloj de la red no avanza.
+     */
+    recalcSliceMs: 3,
+    recalcChunk: 256,
   },
 
   /**

@@ -1313,6 +1313,8 @@ async function main() {
           prize: s.pickups.filter((p) => p.active && Math.floor(p.x / 16) >= 234 && Math.floor(p.x / 16) <= 238 && p.y / 16 > 30).length,
           // S39: el piso del hueco (fila 33) está marcado como encierro mientras el fardo siga sano.
           marked: s.trapCells?.[32 * s.map.width + 236] === 1,
+          // S131: la red se recalcula en varios cuadros después de romper.
+          netReady: !s.trapRecalc.pending,
         };
       });
     await l2Hole.evaluate(() => {
@@ -1340,6 +1342,7 @@ async function main() {
     // Tajo normal hacia el fardo (mirando a la izquierda, pegada a la pared).
     await l2Hole.keyboard.press('KeyX');
     for (let t = 0; t < 2000 && (await holeState()).fardo !== 'roto'; t += 100) await sleep(100);
+    for (let t = 0; t < 2000 && !(await holeState()).netReady; t += 50) await sleep(50);
     const broken = await holeState();
     // Sale por el túnel hasta el piso de C1, al pie del ascenso (x < 227).
     await l2Hole.keyboard.down('ArrowLeft');
