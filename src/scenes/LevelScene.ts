@@ -54,7 +54,7 @@ import { BossArena } from '../systems/BossArena';
 import { arenaEntry, insideArena } from '../systems/arenaGround';
 import { breakableGroups, restsOn } from '../systems/breakableLogic';
 import { canReturnForChipas, chipaReturnTarget, OfferingMotor, offeringLineKey, offeringStartsOpen, type ChipaReturnPoint } from '../systems/offeringLogic';
-import { findTraps, trapGridFromMap, trapReach, TrapWatch, type TrapObject } from '../systems/trapLogic';
+import { runSteps, trapNetSteps, trapReach, TrapRecalc, TrapWatch, type TrapObject, type TrapResult } from '../systems/trapLogic';
 import { CameraController, type CameraFloor } from '../systems/CameraController';
 import { Chase } from '../systems/Chase';
 import { CheckpointBase } from '../systems/CheckpointBase';
@@ -188,6 +188,8 @@ export class LevelScene extends Phaser.Scene {
   /** Red de seguridad (S23): 1 = piso encerrado (celda de los pies); el reloj corre mientras Kerana está en uno. */
   private trapCells?: Uint8Array;
   private readonly trapWatch = new TrapWatch();
+  /** S131: el recálculo de la red cuando algo se abre, repartido en varios cuadros. */
+  private readonly trapRecalc = new TrapRecalc();
   /** Objetos del mapa para recalcular los encierros cuando algo se abre (S39), y la raya roja de `?debug=1`. */
   private trapObjects: TrapObject[] = [];
   private trapGfx?: Phaser.GameObjects.Graphics;
@@ -663,6 +665,8 @@ export class LevelScene extends Phaser.Scene {
     }
     SaveManager.addPlayTime(delta);
     if (!this.runStopped) this.runMs += delta;
+    // S131: el recálculo de la red avanza también durante diálogos y escenas.
+    this.tickTraps();
 
     if (this.dialogueBox.active || this.cutscene) this.chargeSound.interrupt();
     if (this.dialogueBox.active) {
@@ -2515,6 +2519,7 @@ export class LevelScene extends Phaser.Scene {
     // La escena se reutiliza entre niveles (S24): sin esto quedaban las celdas y el reloj del nivel anterior.
     this.trapCells = undefined;
     this.trapWatch.reset();
+    this.trapRecalc.cancel();
     // La raya del nivel anterior se fue con la escena.
     this.trapGfx = undefined;
     this.trapObjects = (this.map.getObjectLayer('Objects')?.objects ?? []).map((o) => ({
@@ -2525,7 +2530,8 @@ export class LevelScene extends Phaser.Scene {
       height: o.height ?? 0,
       props: Object.fromEntries(((o.properties ?? []) as { name: string; value: unknown }[]).map((p) => [p.name, p.value])),
     }));
-    this.updateTraps();
+    // Al cargar, de una vez (el nivel todavía no se ve).
+    this.applyTraps(runSteps(this.trapSteps()));
   }
 
   /** ¿Kerana ya abrió este objeto? Rompibles rotos, hongos dormidos despiertos, la ofrenda abierta. */
@@ -2537,30 +2543,45 @@ export class LevelScene extends Phaser.Scene {
     return false;
   }
 
-  /** Recalcula los pisos encerrados con lo que está abierto ahora. El reloj sigue: lo corta pisar un piso libre. */
+  /**
+   * Recalcula los pisos encerrados con lo que está abierto ahora. El reloj sigue: lo corta pisar un piso libre.
+   * S131: repartido en varios cuadros (`tickTraps`); hasta que termina vale la red vieja. Si algo más se abre a medio
+   * camino, empieza de nuevo: la grilla lee el mapa a medida que avanza.
+   */
   private updateTraps(): void {
+    this.trapRecalc.start(this.trapSteps(GAMEPLAY.trap.recalcChunk));
+  }
+
+  /** Un tramo del recálculo pendiente por cuadro (`GAMEPLAY.trap.recalcSliceMs`). */
+  private tickTraps(): void {
+    if (!this.trapRecalc.pending) return;
+    const result = this.trapRecalc.run(GAMEPLAY.trap.recalcSliceMs, () => performance.now());
+    if (result) this.applyTraps(result);
+  }
+
+  /** El cálculo de la red con el mapa de ahora, por pasos (`chunk` infinito: de una vez). */
+  private trapSteps(chunk = Infinity): Generator<void, TrapResult> {
     const map = this.map;
     const layer = (name: TileLayerName) => (x: number, y: number) => {
       const tile = this.layers[name]?.getTileAt(x, y);
       return !!tile && tile.index !== -1;
     };
-    const grid = trapGridFromMap({
-      width: map.width,
-      height: map.height,
-      tile: map.tileWidth,
-      // Los rompibles van por `opened`: el tile de uno roto ya no está, el de uno sano sí (y la liana no es tile).
-      ground: layer('Ground'),
-      platforms: layer('Platforms'),
-      hazards: layer('Hazards'),
-      water: layer('Water'),
-      objects: this.trapObjects,
-      cowReachPx: GAMEPLAY.cow.patrolDistance + 2 * map.tileWidth,
-      opened: (o) => this.trapOpened(o),
-    });
     const p = GAMEPLAY.player;
-    // Alcance con la física del juego (S24): paso fijo de Arcade, no la fórmula continua (ver `trapReach`).
-    const result = findTraps(
-      grid,
+    return trapNetSteps(
+      {
+        width: map.width,
+        height: map.height,
+        tile: map.tileWidth,
+        // Los rompibles van por `opened`: el tile de uno roto ya no está, el de uno sano sí (y la liana no es tile).
+        ground: layer('Ground'),
+        platforms: layer('Platforms'),
+        hazards: layer('Hazards'),
+        water: layer('Water'),
+        objects: this.trapObjects,
+        cowReachPx: GAMEPLAY.cow.patrolDistance + 2 * map.tileWidth,
+        opened: (o) => this.trapOpened(o),
+      },
+      // Alcance con la física del juego (S24): paso fijo de Arcade, no la fórmula continua (ver `trapReach`).
       trapReach({
         gravity: GAMEPLAY.gravity,
         stepHz: this.physics.world.fps,
@@ -2571,7 +2592,13 @@ export class LevelScene extends Phaser.Scene {
         mushroomHeight: GAMEPLAY.jungle.mushroomHeight,
         bodyHeight: p.bodyHeight,
       }),
+      chunk,
     );
+  }
+
+  /** Pone la red nueva y, con `?debug=1`, la raya roja sobre cada piso encerrado. */
+  private applyTraps(result: TrapResult): void {
+    const map = this.map;
     this.trapGfx?.destroy();
     this.trapGfx = undefined;
     this.trapCells = result.trappedSpans.length === 0 ? undefined : result.trapped;
@@ -2609,6 +2636,9 @@ export class LevelScene extends Phaser.Scene {
     // S91: sin encierros también se mira (`trappedUnder` da false): antes se salía acá y, si el último encierro se
     // abría con Kerana adentro (el fardo del hueco del premio de l2 con el nido del inicio ya roto), el reloj quedaba
     // "adentro" para siempre y `trackSafeGround` no volvía a guardar suelo en todo el nivel.
+    // S131: con la red recalculándose, el reloj espera (si Kerana acaba de abrir la salida, la red vieja la daría por
+    // encerrada). Son unos cuadros.
+    if (this.trapRecalc.pending) return;
     if (this.trapWatch.step(deltaMs, body.blocked.down, this.trappedUnder(body), GAMEPLAY.trap.waitMs)) this.respawn('trap');
   }
 
