@@ -30,6 +30,23 @@ export const ANIMS_SUFFIX = '_anims';
  */
 export const BACKGROUND_PREFIX = 'bg_';
 export const backgroundPath = (key: string): string => `backgrounds/${key.slice(BACKGROUND_PREFIX.length)}.jpg`;
+/** Ancho del arte de todos los fondos grandes (px): se dibujan a escala 0,5 en la vista de 640. */
+export const BACKGROUND_ART_WIDTH = 1280;
+/**
+ * S130: lado máximo de textura (MAX_TEXTURE_SIZE de WebGL) desde el que un fondo más grande ya no carga. Con ese límite o
+ * menos se pide la versión a la mitad (`backgrounds/half/<nombre>.jpg`), si la hay; hoy solo la subida a Yvága (1280 × 2264).
+ */
+export const SMALL_TEXTURE_LIMIT = 2048;
+export const backgroundHalfPath = (key: string): string => `backgrounds/half/${key.slice(BACKGROUND_PREFIX.length)}.jpg`;
+
+/**
+ * S130: qué archivo cargar para el fondo `key`: la mitad si el WebGL no pasa de `SMALL_TEXTURE_LIMIT` y esa versión existe;
+ * si no, la grande. `maxTextureSize` es Infinity sin WebGL (el lienzo no tiene ese límite).
+ */
+export function pickBackgroundPath(key: string, maxTextureSize: number, exists: (path: string) => boolean): string {
+  const half = backgroundHalfPath(key);
+  return maxTextureSize <= SMALL_TEXTURE_LIMIT && exists(half) ? half : backgroundPath(key);
+}
 
 /** Sprites de los jefes y de Mainumby (`npm run sprites`): clave → frame en píxeles de textura (ver raw/<id>/sprite.json). */
 export const CHARACTER_SPRITES: Record<string, [number, number]> = {

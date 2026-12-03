@@ -13,16 +13,21 @@ import {
   rainMask,
   scrollOffset,
   seeded,
+  sheetLayout,
   splitRain,
 } from './ambientLogic';
 import { backdropClimbHeight, backdropClimbTop, backdropFit, backdropPanX, backdropPanY, backdropTint, caveSpan, rectHidden } from './backdropLogic';
 import { CaveLife, DuskGlow, SkyLife, SunShimmer } from './Backdrops';
 import { SkyDrift } from './SkyDrift';
 import { fixedOffset, VIEW } from './View';
+import { maxTextureSize } from '../assets/backgrounds';
+import { BACKGROUND_ART_WIDTH } from '../assets/manifest';
 
 const CFG = GAMEPLAY.backdrop;
 /** Sobre el fondo lejano (S108): el fondo de cueva tapa lo que va pegado al cielo; su vida va encima. */
 const CAVE_DEPTH = 0.4;
+/** Lado máximo de una hoja de la lluvia (S59), aunque el WebGL acepte más. */
+const RAIN_SHEET_MAX = 4096;
 const EDGE_KEY = 'bg_cave_edge';
 const FILL_KEY = 'bg_fill_';
 /** Cuánto es dosel cada columna del borde (S60), por textura de relleno: las texturas duran toda la partida. */
@@ -56,7 +61,7 @@ export class LevelBackdrop {
   /** S113: el relleno con dosel va a la escala de la imagen y apoyado en su borde (sin fundido: empalma solo). */
   private fillOnImage = false;
   /** Lluvia que cae (S59): fotogramas de la imagen lejana (`<clave>__rain`, `rain_0`…); vacío si el nivel no tiene. */
-  private rainFrames: string[] = [];
+  private rainFrames: { key: string; name: string }[] = [];
   /** Copia de la niebla pintada que corre de costado (S59), y dónde está su franja en la imagen (px de arte). */
   private mist?: Phaser.GameObjects.TileSprite;
   private mistAt = { x: 0, y: 0 };
@@ -113,6 +118,11 @@ export class LevelBackdrop {
   private readonly maxUncovered: number;
   /** Fondo de subida (S92): lo que la imagen le sobra a la vista en alto (unidades); 0 si el nivel no lo usa. */
   private readonly climbTravel: number;
+  /**
+   * S130: px de la textura de `far` por px del arte de 1280 de ancho (1; 0,5 con la versión chica de un celular). Lo que se
+   * ubica en px de arte (el sol, la vida del cielo, el atardecer, la estrella fugaz) usa la escala de la imagen por esto.
+   */
+  private readonly farArt: number;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -134,13 +144,14 @@ export class LevelBackdrop {
     this.fit = climb ? { scale: 1, top: 0 } : backdropFit(VIEW.height, CFG.overscale, defs.shiftY ?? 0);
     this.maxUncovered = this.fit.top + this.travelY;
     this.far = this.makeImage(defs.far, climb ? this.climbTravel + VIEW.height : undefined);
+    this.farArt = this.far ? this.far.frame.width / BACKGROUND_ART_WIDTH : 1;
     if (this.far && defs.far) {
       if (this.maxUncovered > 0) this.makeFill(defs.far, defs.fillTop, defs.canopy === true);
       if (defs.rain) this.makeRain(defs.far);
       if (defs.mist) this.makeMist(defs.far, defs.mist.region);
       const farPixels = defs.sun?.reflection || defs.dusk ? this.pixels(defs.far) : undefined;
       if (defs.sun) this.sun = new SunShimmer(scene, defs.sun, farPixels, CFG.depth + 0.3);
-      if (defs.skyLife) this.skyLife = new SkyLife(scene, defs.skyLife, this.far.frame.width, CFG.depth + 0.3);
+      if (defs.skyLife) this.skyLife = new SkyLife(scene, defs.skyLife, this.far.frame.width / this.farArt, CFG.depth + 0.3);
       // S108: detrás de las bandadas; el fondo de cueva (encima) lo tapa donde se ve la cueva.
       if (defs.dusk) this.dusk = new DuskGlow(scene, defs.dusk, defs.far, farPixels, CFG.depth + 0.1);
       // S118: delante del fondo y de su vida (bandadas, sol), detrás de todo lo jugable.
@@ -288,7 +299,7 @@ export class LevelBackdrop {
     this.caveScreen.left = off.x + this.caveClip.left;
     this.caveScreen.right = off.x + this.caveClip.right;
     this.updateAmbient(left, imageTop);
-    this.skyDrift?.update(off, cam.worldView.x, cam.worldView.y, imageTop, this.far?.scaleY ?? 1);
+    this.skyDrift?.update(off, cam.worldView.x, cam.worldView.y, imageTop, this.artScaleY());
     if (ambient !== undefined) this.applyTint(ambient);
   }
 
@@ -367,7 +378,10 @@ export class LevelBackdrop {
       const rc = CFG.rain;
       // Un ciclo corre `period` px de arte; a `speed` unidades/s (px de arte = unidades / escala de la imagen).
       const at = scrollOffset(now, rc.speed / this.far!.scaleY, rc.period) / rc.period;
-      this.far!.setFrame(this.rainFrames[Math.floor(at * this.rainFrames.length) % this.rainFrames.length]!);
+      const f = this.rainFrames[Math.floor(at * this.rainFrames.length) % this.rainFrames.length]!;
+      // S130: los cuadros pueden estar en hojas distintas (mismo tamaño: la imagen no cambia de escala).
+      if (this.far!.texture.key === f.key) this.far!.setFrame(f.name);
+      else this.far!.setTexture(f.key, f.name);
     }
     if (this.mist) {
       const scale = this.mist.scaleX;
@@ -375,16 +389,16 @@ export class LevelBackdrop {
       this.mist.tilePositionX = -scrollOffset(now, GAMEPLAY.backdrop.mist.speed / scale, this.mist.frame.width);
     }
     // S96: en los mismos px de arte que la imagen (su esquina y su escala), así se mueve con ella en todo el nivel.
-    this.sun?.update(left, imageTop, this.far?.scaleX ?? 1, this.far?.scaleY ?? 1, now, visible && this.flashes());
+    this.sun?.update(left, imageTop, this.artScaleX(), this.artScaleY(), now, visible && this.flashes());
     // S108: la vista está afuera de la cueva si su centro no cae en el tramo de cueva (la espera de los loros empieza ahí).
     const caveOn = this.caveVisible;
     const mid = VIEW.width / 2;
     const outside = !caveOn || this.caveClip.left > mid || this.caveClip.right < mid;
     const life = this.lifeOn;
     // S98: igual que el sol, en px de arte de la imagen; no titila, así que no depende de «Destellos».
-    this.skyLife?.update(left, imageTop, this.far?.scaleX ?? 1, this.far?.scaleY ?? 1, now, visible && life, outside);
+    this.skyLife?.update(left, imageTop, this.artScaleX(), this.artScaleY(), now, visible && life, outside);
     // S108: el atardecer y la cueva, en px de arte de su imagen (las dos quedan en el mismo lugar).
-    this.dusk?.update(left, imageTop, this.far?.scaleX ?? 1, this.far?.scaleY ?? 1, now, visible && life, !this.flashes(), this.hidden);
+    this.dusk?.update(left, imageTop, this.artScaleX(), this.artScaleY(), now, visible && life, !this.flashes(), this.hidden);
     if (this.caveLife && this.cave) {
       this.caveLife.update(left, imageTop, this.cave.scaleX, this.cave.scaleY, now, caveOn && life, this.caveScreen, this.flashes());
     }
@@ -508,31 +522,31 @@ export class LevelBackdrop {
   private makeRain(key: string): void {
     const rc = CFG.rain;
     const rainKey = key + '__rain';
-    const names = Array.from({ length: rc.frames }, (_, k) => `rain_${k}`);
+    const { width, height } = this.scene.textures.get(key).getSourceImage();
+    // S130: en hojas que entren en el WebGL (con 2048 de lado, dos cuadros por hoja); hasta S129, una de 3840 × 2160.
+    const layout = sheetLayout(rc.frames, width, height, Math.min(RAIN_SHEET_MAX, maxTextureSize(this.scene)));
+    const sheetKey = (i: number) => (i === 0 ? rainKey : `${rainKey}${i}`);
+    const frames = layout.frames.map((f, k) => ({ key: sheetKey(f.sheet), name: `rain_${k}` }));
     if (!this.scene.textures.exists(rainKey)) {
       const src = this.pixels(key);
       if (!src) return;
-      const { width, height } = src;
-      const perRow = Math.max(1, Math.floor(4096 / width));
-      const cols = Math.min(rc.frames, perRow);
-      const tex = this.scene.textures.createCanvas(rainKey, width * cols, height * Math.ceil(rc.frames / cols));
-      if (!tex) return;
+      const sheets = layout.sheets.map((s, i) => this.scene.textures.createCanvas(sheetKey(i), s.width, s.height));
+      if (sheets.some((t) => !t)) return;
       const mask = rainMask(src.data, width, height, rc);
       const clean = new Uint8ClampedArray(width * height * 4);
       const rain = new Uint8ClampedArray(width * height * 4);
       splitRain(src.data, width, height, mask, clean, rain);
-      const out = tex.getContext().createImageData(width, height);
-      names.forEach((name, k) => {
+      const out = sheets[0]!.getContext().createImageData(width, height);
+      layout.frames.forEach((f, k) => {
         rainFrame(clean, rain, width, height, rc.period, k / rc.frames, rc.alpha, out.data);
-        const x = (k % cols) * width;
-        const y = Math.floor(k / cols) * height;
-        tex.getContext().putImageData(out, x, y);
-        tex.add(name, 0, x, y, width, height);
+        const tex = sheets[f.sheet]!;
+        tex.getContext().putImageData(out, f.x, f.y);
+        tex.add(frames[k].name, 0, f.x, f.y, width, height);
       });
-      tex.refresh();
+      for (const tex of sheets) tex!.refresh();
     }
-    this.far!.setTexture(rainKey, names[0]);
-    this.rainFrames = names;
+    this.far!.setTexture(frames[0].key, frames[0].name);
+    this.rainFrames = frames;
   }
 
   /** Niebla (S59): una copia de la niebla de la franja que corre de costado sobre la quieta, repitiéndose. */
@@ -698,6 +712,15 @@ export class LevelBackdrop {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, 4);
     tex.refresh();
+  }
+
+  /** S130: unidades de la vista por px del arte de 1280 de ancho (la escala de la imagen, con la versión chica también). */
+  private artScaleX(): number {
+    return (this.far?.scaleX ?? 1) * this.farArt;
+  }
+
+  private artScaleY(): number {
+    return (this.far?.scaleY ?? 1) * this.farArt;
   }
 
   /** Alto (unidades) de la imagen `key` llevada al ancho de la vista sin deformarla (S92); 0 si falta. */

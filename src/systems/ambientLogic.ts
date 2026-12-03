@@ -756,3 +756,32 @@ export function mistBandAlpha(width: number, height: number, rand: () => number)
   }
   return out;
 }
+
+/** S130: dónde va cada cuadro de una animación (la lluvia, el agua que corre): en qué hoja y en qué esquina, y el tamaño de cada hoja. */
+export interface SheetLayout {
+  sheets: { width: number; height: number }[];
+  frames: { sheet: number; x: number; y: number }[];
+}
+
+/**
+ * S130: los `frames` cuadros de `width` × `height` repartidos en hojas, en grilla, que no pasan de `limit` de lado (el
+ * lado máximo de textura del WebGL). La lluvia iba toda en una de 3840 × 2160 (8 cuadros de 1280 × 720) y el agua de la
+ * cascada en una fila de 2304 (12 de 192 × 224), que un WebGL de 2048 no carga; con 2048, la lluvia va de a dos por
+ * hoja, uno arriba del otro (1280 × 1440), en cuatro hojas, y la cascada en una hoja de dos filas (1920 × 448).
+ */
+export function sheetLayout(frames: number, width: number, height: number, limit: number): SheetLayout {
+  const cols = Math.max(1, Math.min(frames, Math.floor(limit / width)));
+  const rows = Math.max(1, Math.floor(limit / height));
+  const perSheet = cols * rows;
+  const layout: SheetLayout = { sheets: [], frames: [] };
+  for (let k = 0; k < frames; k++) {
+    const sheet = Math.floor(k / perSheet);
+    const i = k % perSheet;
+    if (i === 0) {
+      const n = Math.min(perSheet, frames - k);
+      layout.sheets.push({ width: width * Math.min(cols, n), height: height * Math.ceil(n / cols) });
+    }
+    layout.frames.push({ sheet, x: (i % cols) * width, y: Math.floor(i / cols) * height });
+  }
+  return layout;
+}

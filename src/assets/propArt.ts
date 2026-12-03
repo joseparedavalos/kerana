@@ -3,7 +3,12 @@ import { GAMEPLAY } from '../config/gameplay';
 import { ensurePlaceholder } from '../utils/placeholder';
 import { ART_DETAIL, propAtlasKey } from './manifest';
 import { parsePropId, placeTuft, type PropTuft } from './propLayout';
+import { sheetLayout } from '../systems/ambientLogic';
+import { maxTextureSize } from './backgrounds';
 import { flowFrame, waterMask, type FlowSpec } from './waterFlow';
+
+/** Lado máximo de una hoja del agua que corre (S130), aunque el WebGL acepte más. */
+const FLOW_SHEET_MAX = 4096;
 
 /** Lo que trae el frame del atlas desde `sheets.<nombre>` del sprite.json (tools/lib/sprite-pipeline.mjs). */
 interface PropFrameData {
@@ -121,30 +126,33 @@ export function addProp(
 
 /**
  * Fotogramas del agua que corre (S47), una vez por prop y por partida: una textura de lienzo con `frames`
- * fotogramas en fila (waterFlow.ts) y una animación en bucle. La velocidad sale de GAMEPLAY.props.water.
+ * fotogramas (waterFlow.ts) y una animación en bucle. La velocidad sale de GAMEPLAY.props.water. S130: en grilla y, si
+ * hace falta, en varias hojas que entren en el WebGL (`sheetLayout`); antes, una fila (la cascada, 2304 de ancho).
  */
 function flowAnim(scene: Phaser.Scene, key: string, frameName: string, flow: FlowSpec): { texture: string; first: string; anim: string } | null {
   const cfg = GAMEPLAY.props.water;
   const texture = `${key}__flow_${frameName}`;
   const anim = texture;
   const first = `${frameName}_0`;
+  const frame = scene.textures.getFrame(key, frameName);
+  const w = frame.cutWidth;
+  const h = frame.cutHeight;
+  const layout = sheetLayout(cfg.frames, w, h, Math.min(FLOW_SHEET_MAX, maxTextureSize(scene)));
+  const sheetKey = (i: number) => (i === 0 ? texture : `${texture}__${i}`);
   if (!scene.textures.exists(texture)) {
-    const frame = scene.textures.getFrame(key, frameName);
-    const w = frame.cutWidth;
-    const h = frame.cutHeight;
-    const canvas = scene.textures.createCanvas(texture, w * cfg.frames, h);
-    if (!canvas) return null;
-    const ctx = canvas.context;
+    const sheets = layout.sheets.map((s, i) => scene.textures.createCanvas(sheetKey(i), s.width, s.height));
+    if (sheets.some((c) => !c)) return null;
+    const ctx = sheets[0]!.context;
     ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, w, h, 0, 0, w, h);
     const src = ctx.getImageData(0, 0, w, h);
     const mask = waterMask(src.data, w, h, flow.region, cfg);
     const out = ctx.createImageData(w, h);
-    for (let k = 0; k < cfg.frames; k++) {
+    layout.frames.forEach((f, k) => {
       flowFrame(src.data, w, h, mask, flow.dir, cfg.period, k / cfg.frames, out.data);
-      ctx.putImageData(out, k * w, 0);
-      canvas.add(`${frameName}_${k}`, 0, k * w, 0, w, h);
-    }
-    canvas.refresh();
+      sheets[f.sheet]!.context.putImageData(out, f.x, f.y);
+      sheets[f.sheet]!.add(`${frameName}_${k}`, 0, f.x, f.y, w, h);
+    });
+    for (const c of sheets) c!.refresh();
   }
   if (!scene.anims.exists(anim)) {
     // Un ciclo corre `period` px de arte: a `speed` unidades/s y `detail` px por unidad dura period / (speed × detail) s.
@@ -152,7 +160,7 @@ function flowAnim(scene: Phaser.Scene, key: string, frameName: string, flow: Flo
     const cycleSec = cfg.period / (speed * atlasDetail(scene, key));
     scene.anims.create({
       key: anim,
-      frames: Array.from({ length: cfg.frames }, (_, k) => ({ key: texture, frame: `${frameName}_${k}` })),
+      frames: layout.frames.map((f, k) => ({ key: sheetKey(f.sheet), frame: `${frameName}_${k}` })),
       frameRate: cfg.frames / cycleSec,
       repeat: -1,
     });
