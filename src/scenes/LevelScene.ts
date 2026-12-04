@@ -72,6 +72,9 @@ import { ensurePlaceholder } from '../utils/placeholder';
 import { ensureSoftGlow } from '../utils/softGlow';
 import { fixedOffset, setupView, VIEW } from '../systems/View';
 import { addYvagaSky } from '../systems/Backdrops';
+import { addShallowWater } from '../entities/ShallowWaterLook';
+import { candleFrames } from '../entities/bosses/luisonPropsPaint';
+import { paintFirefly, paintSoftGlow } from '../systems/glowPaint';
 import { cowPatrol } from '../systems/cowLogic';
 import { caveColumns, shellPaint } from '../systems/terrainLogic';
 import { addEarthBackdrop } from '../systems/EarthBackdrop';
@@ -82,7 +85,7 @@ import { LevelBackdrop } from '../systems/LevelBackdrop';
 import { caveAirLight, caveCropEdges, cornerLight, findMouths, lightAt, type CaveGrid, type CaveMouth, type CaveRect } from '../systems/caveMouthLogic';
 import { mouthBands, mouthGlowPixels, paintMouthArch, paintMouthRim } from '../systems/caveMouthArt';
 import { CornerTints, useCornerTints } from '../systems/CornerTint';
-import { mix as mixColor, type Pixels } from '../systems/pixelArt';
+import { hash, mix as mixColor, uploadAtlas, type Pixels } from '../systems/pixelArt';
 import { opaqueMask } from '../systems/backdropLogic';
 import { hasSprite, spriteDetail } from '../systems/SpriteSkin';
 import { queueBackgrounds } from '../assets/backgrounds';
@@ -131,7 +134,8 @@ interface Breakable {
 }
 
 const FX_PARTICLE = 'fx_particle';
-const SHALLOW_COLOR = 0x5aa6b8;
+const CANDLE_ATLAS = 'candles';
+const FIREFLY_ATLAS = 'fireflies';
 const LIANA_COLOR = 0x3f7a3a;
 const PINDO_TRUNK_COLOR = 0x7a6248;
 const PINDO_LEAF_COLOR = 0x4f8a3a;
@@ -1098,17 +1102,45 @@ export class LevelScene extends Phaser.Scene {
     const cfg = GAMEPLAY.candles;
     const tile = this.map.tileWidth;
     const lightEvery = Math.max(1, Math.round(cfg.count / cfg.lights));
+    // S134: velas de cera derretida con una llama que tiembla y su halo, en pixel art (`luisonPropsPaint.ts`).
+    const art = cfg.art;
+    const k = art.detail;
+    uploadAtlas(this, CANDLE_ATLAS, candleFrames(art.variants, art.minHeightPx, art.maxHeightPx, art.flames, art.glowRadiusPx, cfg.color));
+    const flashes = SaveManager.current.settings.flashes;
+    const flames: { flame: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; i: number }[] = [];
     for (let i = 0; i < cfg.count; i++) {
       const x = rect.left + tile * 2 + ((rect.width - tile * 4) * i) / Math.max(1, cfg.count - 1);
       const y = this.surfaceBelow(x, rect.top) ?? rect.bottom;
       this.time.delayedCall(i * cfg.gapMs, () => {
-        darkness.glow(this.add.rectangle(x, y, 3, 6, 0xf2eee3).setOrigin(0.5, 1).setDepth(3));
-        const flame = darkness.glow(this.add.ellipse(x, y - 7, 3, 5, cfg.color).setDepth(3));
-        this.tweens.add({ targets: flame, scaleY: 1.3, duration: 180, yoyo: true, repeat: -1, delay: i * 37 });
+        const v = i % art.variants;
+        const candle = darkness.glow(this.add.image(Math.round(x), y, CANDLE_ATLAS, `candle_${v}`).setOrigin(0.5, 1).setScale(1 / k).setDepth(3));
+        // La llama nace del pabilo (3 px de arte sobre la cera).
+        const tipY = y - candle.displayHeight + 2 / k;
+        const glow = darkness.glow(
+          this.add.image(Math.round(x), tipY - 2, CANDLE_ATLAS, 'glow').setScale(1 / k).setBlendMode(Phaser.BlendModes.ADD).setAlpha(art.glowAlpha).setDepth(3),
+        );
+        const flame = darkness.glow(this.add.image(Math.round(x), tipY + 1 / k, CANDLE_ATLAS, 'flame_0').setOrigin(0.5, 1).setScale(1 / k).setDepth(3));
+        flames.push({ flame, glow, i });
         if (i % lightEvery === 0) darkness.addLight(x, y - 10, cfg.radius, cfg.color, cfg.intensity);
         if (i % 3 === 0) AudioManager.play('lantern');
       });
     }
+    // La llama tiembla (un cuadro distinto cada tanto, cada vela a su ritmo) y el halo respira con ella. Sin
+    // «Destellos», quietas.
+    if (!flashes) return;
+    let tick = 0;
+    this.time.addEvent({
+      delay: art.flickerMs,
+      loop: true,
+      callback: () => {
+        tick++;
+        for (const f of flames) {
+          const n = Math.floor(hash(f.i, tick) * art.flames);
+          f.flame.setFrame(`flame_${n}`);
+          f.glow.setAlpha(art.glowAlpha * (0.8 + 0.35 * hash(f.i + 0.5, tick)));
+        }
+      },
+    });
   }
 
   /** Lo que brilla solo en la oscuridad (ojos del jagua hũ). */
@@ -2321,7 +2353,12 @@ export class LevelScene extends Phaser.Scene {
         case 'ShallowWater': {
           const zone = new Phaser.Geom.Rectangle(x, y, Number(obj.width ?? 16), Number(obj.height ?? 16));
           const depth = GAMEPLAY.water.shallowDepthPx;
-          this.add.rectangle(zone.x, zone.bottom - depth, zone.width, depth, SHALLOW_COLOR, 0.55).setOrigin(0, 0).setDepth(11);
+          // S134: el agua del estero en pixel art; la orilla con espuma donde el agua toca la tierra.
+          const bank = (bx: number) => !!this.tileAt('Ground', bx, zone.bottom - 1);
+          addShallowWater(this, zone.x, zone.bottom, zone.width, depth, SaveManager.current.settings.flashes, {
+            left: bank(zone.x - 1),
+            right: bank(zone.right + 1),
+          });
           this.shallowZones.push(zone);
           break;
         }
@@ -2332,7 +2369,7 @@ export class LevelScene extends Phaser.Scene {
           const offsetMs = Number(objectProp(obj, 'offsetMs') ?? 0);
           // S92: `grass=false` saca las matas de pasto (una zona en el aire, sin suelo donde crezcan).
           const grass = objectProp(obj, 'grass') !== false;
-          this.windZones.push(new WindZone(this, zone, dir, speed, offsetMs, (phase, z) => phase === 'gust' && this.onWindPhase(z), grass));
+          this.windZones.push(new WindZone(this, zone, dir, speed, offsetMs, (phase, z) => phase === 'gust' && this.onWindPhase(z), grass, this.def.biome));
           break;
         }
         case 'Bouncer': {
@@ -2450,25 +2487,59 @@ export class LevelScene extends Phaser.Scene {
     };
   }
 
-  /** Hilera de luciérnagas que parpadean (decorativas): insinúan un secreto cerca. */
+  /**
+   * Hilera de luciérnagas que parpadean (decorativas): insinúan un secreto cerca. S134: en pixel art (cuerpito, farolito
+   * que prende y apaga y alitas que baten) con un halo tramado; sin «Destellos» no parpadean (quedan prendidas).
+   */
   private addFireflies(zone: Phaser.Geom.Rectangle): void {
     const fc = GAMEPLAY.fireflies;
+    const art = fc.art;
+    const K = 2;
+    const levels = 4;
+    const frame = (wing: number, on: number): string => `ff_${wing}_${on}`;
+    const frames = [];
+    for (let w = 0; w < 2; w++) for (let on = 0; on < levels; on++) frames.push({ name: frame(w, on), px: paintFirefly(w, on / (levels - 1)) });
+    frames.push({ name: 'halo', px: paintSoftGlow(art.haloRadiusPx, fc.color, 170) });
+    uploadAtlas(this, FIREFLY_ATLAS, frames);
+    const flashes = SaveManager.current.settings.flashes;
     const count = Math.max(1, Math.round((zone.width / this.map.tileWidth) * fc.perTile));
     for (let i = 0; i < count; i++) {
-      const fx = zone.x + ((i + 0.5) / count) * zone.width;
-      const fy = zone.y + Math.random() * zone.height;
-      const dot = this.add.circle(fx, fy, fc.radius, fc.color).setDepth(fc.depth);
-      this.darkness?.glow(dot);
+      const fx = Math.round(zone.x + ((i + 0.5) / count) * zone.width);
+      const fy = Math.round(zone.y + Math.random() * zone.height);
+      const halo = this.add.image(fx, fy, FIREFLY_ATLAS, 'halo').setScale(1 / K).setBlendMode(Phaser.BlendModes.ADD).setDepth(fc.depth);
+      const bug = this.add.image(fx, fy, FIREFLY_ATLAS, frame(0, levels - 1)).setScale(1 / K).setDepth(fc.depth);
+      this.darkness?.glow(halo);
+      this.darkness?.glow(bug);
+      const glow = { v: 1 };
+      const wingOffset = Math.floor(Math.random() * art.wingMs);
+      const show = (): void => {
+        const v = flashes ? glow.v : art.steadyAlpha;
+        const wing = Math.floor((this.time.now + wingOffset) / art.wingMs) % 2;
+        bug.setFrame(frame(wing, Math.round(v * (levels - 1))));
+        halo.setAlpha(art.haloAlpha * v).setY(bug.y);
+      };
+      show();
       this.tweens.add({
-        targets: dot,
-        alpha: { from: 1, to: 0.15 },
+        targets: bug,
         y: fy - fc.drift,
         duration: fc.blinkMs,
         delay: Math.random() * fc.blinkMs,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut',
+        onUpdate: show,
       });
+      if (flashes) {
+        this.tweens.add({
+          targets: glow,
+          v: { from: 1, to: 0.15 },
+          duration: fc.blinkMs,
+          delay: Math.random() * fc.blinkMs,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      }
     }
   }
 
@@ -2863,7 +2934,8 @@ export class LevelScene extends Phaser.Scene {
       // S47: los que solo van sobre agua (camalote, irupé) se muestran con su base dentro de una lámina de agua.
       if (item.waterOnly) {
         const h = cfg.showcaseWaterHeight;
-        this.add.rectangle(item.x, rect.bottom, item.width + cfg.showcaseGap, h, SHALLOW_COLOR, 0.55).setOrigin(0.5, 1).setDepth(11);
+        const w = item.width + cfg.showcaseGap;
+        addShallowWater(this, item.x - w / 2, rect.bottom, w, h, SaveManager.current.settings.flashes, { left: false, right: false });
       }
       const stagger = (i % 3) * cfg.showcaseLabelStagger;
       const labelY = item.hang ? rect.top + item.height + 2 + stagger : rect.bottom - item.height - 2 - stagger;
