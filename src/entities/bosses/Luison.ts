@@ -5,6 +5,8 @@ import { arcVelocity } from '../enemies/ThrowerMotor';
 import { skinIfAvailable, spriteDetail, type SpriteSkin } from '../../systems/SpriteSkin';
 import { Boss, type BossContext } from './Boss';
 import type { BossTransition } from './BossBrain';
+import { uploadAtlas } from '../../systems/pixelArt';
+import { paintTomb } from './luisonPropsPaint';
 import { chainStepAt, chargeDir, eyeGlowAlpha, eyeOffset, farthestIndex, howlBlacksOut, type ChainStep } from './luisonLogic';
 
 const CFG = GAMEPLAY.luison;
@@ -19,7 +21,7 @@ const SPRITE = 'luison';
 /** Ojos del placeholder (sin sprite): hacia adelante y bajo la coronilla (px). */
 const PLACEHOLDER_EYE_FORWARD = 8;
 const PLACEHOLDER_EYE_DROP = 5;
-const TOMB_COLOR = 0x8e8e96;
+const TOMB_TEXTURE = 'luison_tomb';
 const TAU_COLOR = 0x2a1438;
 const LEAP_PEAK = 28;
 const CLOD_POOL = 6;
@@ -91,7 +93,8 @@ export class Luison extends Boss {
   private readonly eyePos = { forward: 0, rise: 0 };
   /** El apagón está puesto (lo pone y lo saca Luisón: fase 2 en adelante). */
   private blackout = false;
-  private readonly arm: Phaser.GameObjects.Rectangle;
+  /** S134: el hueso que gira en su mano mientras avisa los huesos (antes, un rectángulo: el brazo). */
+  private readonly arm: Phaser.GameObjects.Image;
   private readonly tauShadow: Phaser.GameObjects.Ellipse;
   private readonly dust: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly clods: Clod[] = [];
@@ -114,17 +117,19 @@ export class Luison extends Boss {
   constructor(scene: Phaser.Scene, ctx: BossContext) {
     super(scene, getBossDef('luison'), ctx);
     ensureTexture(scene);
-    scene.add.rectangle(this.tombX(), ctx.floorY, 12, CFG.tombHeight, TOMB_COLOR).setOrigin(0.5, 1).setDepth(1);
-    scene.add.rectangle(this.tombX(), ctx.floorY - CFG.tombHeight + 5, 8, 2, 0x6e6e76).setDepth(1);
+    // S134: la lápida de piedra gastada con la cruz y el musgo, a 2 píxeles por unidad (como el hueso).
+    const tk = CFG.tombArt.detail;
+    uploadAtlas(scene, TOMB_TEXTURE, [{ name: 'tomb', px: paintTomb(CFG.tombArt.width * tk, CFG.tombHeight * tk, CFG.tombArt.seed) }]);
+    scene.add.image(this.tombX(), ctx.floorY, TOMB_TEXTURE, 'tomb').setOrigin(0.5, 1).setScale(1 / tk).setDepth(1);
     this.tauShadow = ctx.glow(scene.add.ellipse(0, 0, CFG.width + CFG.tauShadowPadPx * 2, CFG.height * 2, TAU_COLOR, 1).setDepth(4).setVisible(false));
     this.body = scene.add.image(0, ctx.floorY, TEXTURE).setOrigin(0.5, 1).setDepth(5);
     this.skin = skinIfAvailable(scene, this.body, SPRITE, { sourceFacesRight: true });
-    this.arm = scene.add.rectangle(0, 0, 12, 3, 0x4a4252).setOrigin(0, 0.5).setDepth(6).setVisible(false);
+    ensureBoneTexture(scene);
+    this.arm = ctx.glow(scene.add.image(0, 0, BONE_TEXTURE).setScale(1 / BONE_DETAIL).setDepth(6).setVisible(false));
     for (let i = 0; i < 2; i++) {
       this.eyeGlows.push(ctx.glow(scene.add.circle(0, 0, CFG.eyeGlowRadius, CFG.eyeColor, CFG.eyeGlowAlpha).setDepth(7).setVisible(false)));
       this.eyeDots.push(ctx.glow(scene.add.rectangle(0, 0, CFG.eyeDotPx, CFG.eyeDotPx, CFG.eyeColor).setDepth(7).setVisible(false)));
     }
-    ensureBoneTexture(scene);
     for (let i = 0; i < CLOD_POOL; i++) {
       const img = ctx.glow(scene.add.image(0, 0, BONE_TEXTURE).setScale(1 / BONE_DETAIL).setDepth(8).setVisible(false));
       this.clods.push({ img, vx: 0, vy: 0, active: false });
@@ -449,7 +454,8 @@ export class Luison extends Boss {
     this.body.setFlipX(this.facing < 0);
     const s = this.body.scaleX;
     this.updateEyes(s);
-    this.arm.setPosition(this.body.x + this.facing * 4 * s, this.body.y - (CFG.height - 12) * s);
+    // El hueso, en la mano de adelante (`boneHand`: hacia adelante y sobre los pies, en unidades del cuerpo).
+    this.arm.setPosition(this.body.x + this.facing * CFG.boneHand.forward * s, this.body.y - CFG.boneHand.rise * s);
     if (this.tauShadow.visible) {
       // La sombra se mece detrás, como quien mueve un títere.
       const sway = Math.sin(this.scene.time.now / 500) * 6;

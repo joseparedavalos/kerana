@@ -2,6 +2,12 @@ import Phaser from 'phaser';
 import { GAMEPLAY } from '../config/gameplay';
 import { EICHU_STARS, type EichuPlacement } from '../data/story';
 import { seeded } from './ambientLogic';
+import { paintSoftGlow } from './glowPaint';
+import { hash, uploadAtlas, type AtlasFrame } from './pixelArt';
+import { SaveManager } from './SaveManager';
+import { paintSkyStar, SKY_STAR_COLORS } from './storyPaint';
+import { paintStar, twinkleFrame } from '../scenes/title/titlePaint';
+import { twinklePhase } from '../scenes/title/titleLogic';
 import {
   crystalKind,
   dropFall,
@@ -65,19 +71,65 @@ export function addYvagaSky(scene: Phaser.Scene, width: number, height: number):
   }
 }
 
-/** Cielo de noche por código (diapositivas de Eichu sin imagen). */
+/**
+ * S134: estrellas en pixel art del cielo de noche y de Eichu (`storyPaint`, y la estrellita de cuatro puntas de la
+ * portada, `paintStar`), en un atlas a 2 píxeles por unidad. Titilan; con «Destellos» apagado, quietas.
+ */
+const STAR_ATLAS = 'story_stars';
+const STAR_K = 2;
+const skyStarFrame = (s: number, c: number): string => `sky_${s}_${c}`;
+const EICHU_FRAMES = GAMEPLAY.titleLook.eichu.arms.length;
+const EICHU_HALO_R = 9;
+function ensureStarAtlas(scene: Phaser.Scene): void {
+  const frames: AtlasFrame[] = [];
+  for (let s = 0; s < 3; s++) SKY_STAR_COLORS.forEach((c, i) => frames.push({ name: skyStarFrame(s, i), px: paintSkyStar(s, c) }));
+  GAMEPLAY.titleLook.eichu.arms.forEach((arm, i) => frames.push({ name: twinkleFrame(i), px: paintStar(arm, 0xffd76a) }));
+  frames.push({ name: 'eichu_halo', px: paintSoftGlow(EICHU_HALO_R, GLOW_COLOR, 120) });
+  uploadAtlas(scene, STAR_ATLAS, frames);
+}
+
+/** Llama a `step(ms)` en cada cuadro mientras `owner` exista. */
+function animate(scene: Phaser.Scene, owner: Phaser.GameObjects.GameObject, step: (ms: number) => void): void {
+  let ms = 0;
+  const tick = (_t: number, delta: number): void => {
+    ms += delta;
+    step(ms);
+  };
+  scene.events.on(Phaser.Scenes.Events.UPDATE, tick);
+  owner.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.UPDATE, tick));
+}
+
+/** Cielo de noche por código (diapositivas de Eichu sin imagen): estrellitas de pixel art que titilan. */
 export function addNightSky(scene: Phaser.Scene, width: number, height: number): Phaser.GameObjects.GameObject[] {
-  const parts: Phaser.GameObjects.GameObject[] = [gradient(scene, 0, 0, width, height, NIGHT_TOP, NIGHT_BOTTOM)];
+  const sky = gradient(scene, 0, 0, width, height, NIGHT_TOP, NIGHT_BOTTOM);
+  const parts: Phaser.GameObjects.GameObject[] = [sky];
+  ensureStarAtlas(scene);
   const rng = new Phaser.Math.RandomDataGenerator(['eichu']);
+  const stars: { img: Phaser.GameObjects.Image; base: number; period: number; phase: number }[] = [];
   for (let i = 0; i < 50; i++) {
-    parts.push(scene.add.circle(rng.between(0, width), rng.between(0, height), rng.realInRange(0.4, 0.9), STAR_COLOR, rng.realInRange(0.2, 0.6)));
+    const x = rng.between(0, width);
+    const y = rng.between(0, height);
+    const r = rng.realInRange(0.4, 0.9);
+    const base = rng.realInRange(0.2, 0.6);
+    // Las más brillantes, con su cruz; unas pocas, con puntas.
+    const size = base > 0.52 && r > 0.75 ? 2 : base > 0.4 ? 1 : 0;
+    const color = i % 7 === 0 ? 2 : i % 3 === 0 ? 1 : 0;
+    const img = scene.add.image(Math.round(x), Math.round(y), STAR_ATLAS, skyStarFrame(size, color)).setScale(1 / STAR_K).setAlpha(Math.min(1, base * 1.6));
+    parts.push(img);
+    stars.push({ img, base: Math.min(1, base * 1.6), period: 1800 + hash(i, 61) * 2600, phase: hash(i, 67) * Math.PI * 2 });
+  }
+  if (SaveManager.current.settings.flashes) {
+    animate(scene, sky, (ms) => {
+      for (const s of stars) s.img.setAlpha(s.base * (0.55 + 0.45 * Math.sin((ms / s.period) * Math.PI * 2 + s.phase)));
+    });
   }
   return parts;
 }
 
 /**
- * Eichu (las Pléyades) con su forma real, titilando. Hay que parar sus tweens al destruirla (`killTweensOf`).
- * `lit[i]` dice si la estrella `i` de `EICHU_STARS` está encendida (sin `lit`, todas); las apagadas quedan tenues.
+ * Eichu (las Pléyades) con su forma real: estrellas de cuatro puntas (las de la portada) que titilan, con un halo
+ * tenue. `lit[i]` dice si la estrella `i` de `EICHU_STARS` está encendida (sin `lit`, todas); las apagadas quedan
+ * tenues, chicas y quietas.
  */
 export function addEichu(
   scene: Phaser.Scene,
@@ -87,18 +139,33 @@ export function addEichu(
   lit?: ReadonlyArray<boolean>,
 ): Phaser.GameObjects.GameObject[] {
   const parts: Phaser.GameObjects.GameObject[] = [];
+  ensureStarAtlas(scene);
+  const live: { star: Phaser.GameObjects.Image; halo: Phaser.GameObjects.Image; max: number; i: number }[] = [];
   EICHU_STARS.forEach((star, i) => {
-    const x = place.x * width + star.x * place.size;
-    const y = place.y * height + star.y * place.size;
+    const x = Math.round(place.x * width + star.x * place.size);
+    const y = Math.round(place.y * height + star.y * place.size);
     const r = eichuRadius(star.mag);
     if (lit && !lit[i]) {
-      parts.push(scene.add.circle(x, y, r, GLOW_COLOR, EICHU_DIM_ALPHA));
+      parts.push(scene.add.image(x, y, STAR_ATLAS, twinkleFrame(0)).setScale(1 / STAR_K).setAlpha(EICHU_DIM_ALPHA));
       return;
     }
-    const glow = scene.add.circle(x, y, r * EICHU_GLOW, GLOW_COLOR, EICHU_GLOW_ALPHA);
-    parts.push(glow, scene.add.circle(x, y, r, 0xffffff));
-    scene.tweens.add({ targets: glow, alpha: 0.05, duration: EICHU_TWINKLE_MS + i * 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // Las más brillantes crecen más al titilar.
+    const max = Math.max(1, Math.min(EICHU_FRAMES - 1, Math.round(r * 1.7)));
+    const halo = scene.add.image(x, y, STAR_ATLAS, 'eichu_halo').setScale((r * EICHU_GLOW) / EICHU_HALO_R).setAlpha(EICHU_GLOW_ALPHA).setBlendMode(Phaser.BlendModes.ADD);
+    const img = scene.add.image(x, y, STAR_ATLAS, twinkleFrame(Math.round(max * 0.5))).setScale(1 / STAR_K).setBlendMode(Phaser.BlendModes.ADD);
+    parts.push(halo, img);
+    live.push({ star: img, halo, max, i });
   });
+  if (live.length > 0 && SaveManager.current.settings.flashes) {
+    animate(scene, live[0].star, (ms) => {
+      for (const s of live) {
+        const { periodMs, phase } = twinklePhase(s.i);
+        const f = 0.5 + 0.5 * Math.sin((Math.PI * 2 * ms) / (periodMs * (EICHU_TWINKLE_MS / 1400)) + phase);
+        s.star.setFrame(twinkleFrame(Math.round(f * f * s.max))).setAlpha(0.7 + 0.3 * f);
+        s.halo.setAlpha(EICHU_GLOW_ALPHA * (0.4 + 0.6 * f));
+      }
+    });
+  }
   return parts;
 }
 

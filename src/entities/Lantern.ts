@@ -4,6 +4,8 @@ import { ART_DETAIL } from '../assets/manifest';
 import { GAMEPLAY } from '../config/gameplay';
 import type { Darkness, LevelLight } from '../systems/Darkness';
 import { SwitchMotor } from './SwitchMotor';
+import { uploadAtlas } from '../systems/pixelArt';
+import { BRACKET_K, BRACKET_TOP, paintBracket } from './lanternBracketPaint';
 
 const CFG = GAMEPLAY.lantern;
 const POST_COLOR = 0x2a2a36;
@@ -17,8 +19,6 @@ const HEAD_ROWS = 34;
 /** Centro del vidrio en la cabeza del farol (fila de arte). */
 const GLASS_ROW = 20;
 /** Brazo del aplique: hierro (como el poste) con un filo claro arriba, para que se lea contra el muro y el cielo. */
-const BRACKET_COLOR = POST_COLOR;
-const BRACKET_EDGE = 0x8a8a9c;
 const NICHE_DARK = 0x0d0c16;
 const NICHE_LIT = 0x8a6428;
 const NICHE_RIM = 0x4a4858;
@@ -112,19 +112,19 @@ export class Lantern {
     this.setLit(lit);
   }
 
-  /** Brazo del aplique: placa en el muro, brazo horizontal, escuadra encima y el gancho del que cuelga el farol. */
+  /**
+   * Brazo del aplique (S134): hierro forjado con voluta en pixel art (`lanternBracketPaint`): placa en el muro con sus
+   * remaches, la escuadra en curva, la espiral, el brazo con un rizo en la punta y el gancho del que cuelga el farol.
+   * Mismo lugar que el de antes: la placa sobre la cara del muro y el brazo a la altura `armY`.
+   */
   private static drawBracket(scene: Phaser.Scene, mount: Extract<LanternMount, { kind: 'wall' }>, lampX: number): void {
     const { wallX, side, armY } = mount;
-    const tip = lampX - side * 2;
-    const g = scene.add.graphics().setDepth(1);
-    g.fillStyle(BRACKET_COLOR, 1);
-    g.fillRect(side > 0 ? wallX - 2 : wallX, armY - CFG.sconceBrace - 2, 2, CFG.sconceBrace + 5);
-    g.fillRect(Math.min(wallX, tip), armY - 1, Math.abs(wallX - tip), 2);
-    g.lineStyle(1.5, BRACKET_COLOR, 1);
-    g.lineBetween(wallX, armY - CFG.sconceBrace, (wallX + lampX) / 2, armY);
-    g.lineBetween(lampX, armY, lampX, armY + 2);
-    g.fillStyle(BRACKET_EDGE, 1);
-    g.fillRect(Math.min(wallX, tip), armY - 1.5, Math.abs(wallX - tip), 0.5);
+    const size = { arm: Math.abs(wallX - lampX) + 2, lamp: Math.abs(wallX - lampX), brace: CFG.sconceBrace };
+    const key = `lantern_bracket_${size.arm}_${size.brace}`;
+    uploadAtlas(scene, key, [{ name: 'b', px: paintBracket(size) }]);
+    const img = scene.add.image(0, armY - 1 - (BRACKET_TOP + size.brace), key, 'b').setOrigin(0, 0).setScale(1 / BRACKET_K).setDepth(1);
+    // El dibujo tiene el muro a la izquierda: del otro lado, dado vuelta y pegado al muro por la derecha.
+    img.setFlipX(side > 0).setX(side > 0 ? wallX - img.displayWidth : wallX);
   }
 
   /** Nicho: hueco en arco con marco de piedra y alféizar. Devuelve el fondo, que se pinta cálido al encenderse. */

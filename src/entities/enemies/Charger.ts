@@ -2,24 +2,32 @@ import Phaser from 'phaser';
 import { GAMEPLAY } from '../../config/gameplay';
 import type { EnemyDef } from '../../data/enemies';
 import { AudioManager } from '../../systems/AudioManager';
+import { paintEyes } from '../../systems/glowPaint';
+import { uploadAtlas } from '../../systems/pixelArt';
 import { ChargerMotor } from './ChargerMotor';
 import { EnemyBase } from './EnemyBase';
 
-const EYE_COLOR = 0xf2e24e;
 const EYE_DIM = 0.45;
+/** S134: los ojos dibujados (`glowPaint.paintEyes`), a 2 píxeles por unidad: al acecho y en el aviso. */
+const EYE_K = 2;
 
 // Charger (GDD §5.2): detecta a Kerana, avisa y embiste en línea recta.
 export class Charger extends EnemyBase {
   private readonly motor: ChargerMotor;
   /** Ojos brillantes (jagua hũ): tenues al acecho, encendidos en el aviso. */
-  private readonly eyes?: Phaser.GameObjects.Rectangle;
+  private readonly eyes?: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, x: number, y: number, def: EnemyDef, facing: 1 | -1 = -1) {
     super(scene, x, y, def, facing);
     if (def.glowEyes) {
       const eyes = GAMEPLAY.sprites.enemies.jaguaHuEyes;
       const [w, h] = this.skin ? [eyes.width, eyes.height] : [6, 2];
-      this.eyes = scene.add.rectangle(x, y, w, h, EYE_COLOR, EYE_DIM).setDepth(6);
+      const key = `jagua_eyes_${w}x${h}`;
+      uploadAtlas(scene, key, [
+        { name: 'dim', px: paintEyes(w, h, 0) },
+        { name: 'lit', px: paintEyes(w, h, 1) },
+      ]);
+      this.eyes = scene.add.image(x, y, key, 'dim').setScale(1 / EYE_K).setAlpha(EYE_DIM).setDepth(6);
       this.glowParts.push(this.eyes);
       this.once(Phaser.GameObjects.Events.DESTROY, () => this.eyes?.destroy());
     }
@@ -54,8 +62,9 @@ export class Charger extends EnemyBase {
       const eyes = GAMEPLAY.sprites.enemies.jaguaHuEyes;
       const forward = this.skin ? eyes.forward : this.def.width / 2 - 4;
       const rise = this.skin ? eyes.rise : this.def.height - 4;
-      this.eyes.setPosition(this.x + this.facing * forward, this.y - rise);
-      this.eyes.setAlpha(out.state === 'telegraph' || out.state === 'charge' ? 1 : EYE_DIM);
+      const alert = out.state === 'telegraph' || out.state === 'charge';
+      this.eyes.setPosition(this.x + this.facing * forward, this.y - rise).setFlipX(this.facing < 0);
+      this.eyes.setFrame(alert ? 'lit' : 'dim').setAlpha(alert ? 1 : EYE_DIM);
     }
   }
 

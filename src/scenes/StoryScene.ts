@@ -10,8 +10,31 @@ import { SaveManager } from '../systems/SaveManager';
 import { charsToShow } from '../systems/textReveal';
 import { InputManager, inputDevices } from '../systems/InputManager';
 import { setupView, VIEW } from '../systems/View';
+import { paintRays, paintSoftGlow } from '../systems/glowPaint';
+import { uploadAtlas } from '../systems/pixelArt';
+import { paintStoryGround } from '../systems/storyPaint';
+import { paintStar } from './title/titlePaint';
 
 const HOLD_TO_SKIP_MS = 500;
+/** S134: el arte del prólogo (piso, pasto y la luz de la mano), en un atlas. */
+const STORY_ATLAS = 'story_art';
+/** Filas de pasto sobre la tierra del piso y alto de la tierra (unidades). */
+const STORY_GROUND_RISE = 8;
+const STORY_GROUND_DEPTH = 14;
+
+function ensureStoryArt(scene: Phaser.Scene, width: number): void {
+  uploadAtlas(
+    scene,
+    STORY_ATLAS,
+    [
+      { name: 'ground', px: paintStoryGround(Math.ceil(width), STORY_GROUND_RISE, STORY_GROUND_DEPTH) },
+      { name: 'hand_glow', px: paintSoftGlow(34, 0xf2c14e, 200, 1.3, 1.1) },
+      { name: 'hand_rays', px: paintRays(44, 12, 0xf6d070) },
+      { name: 'hand_core', px: paintStar(6, 0xf2c14e) },
+    ],
+    1024,
+  );
+}
 /** Franja del texto sobre una imagen: alto al centro, alto abajo (entra el texto de 3 líneas y la ayuda) y centro del texto sobre el borde de abajo. */
 const BAND_HEIGHT = 90;
 const BAND_BOTTOM_HEIGHT = 112;
@@ -169,9 +192,9 @@ export class StoryScene extends Phaser.Scene {
   private addFigures(kind: NonNullable<StorySlide['figures']>, width: number, height: number): Phaser.GameObjects.GameObject[] {
     const feet = height - BAND_BOTTOM_HEIGHT + 6;
     const parts: Phaser.GameObjects.GameObject[] = [];
-    const ground = this.add.rectangle(0, feet - 4, width, 14, 0x241c18).setOrigin(0, 0).setDepth(0);
-    const grass = this.add.rectangle(0, feet - 4, width, 3, 0x3f6b3a).setOrigin(0, 0).setDepth(0);
-    parts.push(ground, grass);
+    // S134: el piso de noche en pixel art, con el borde de pasto y las matas que asoman (`storyPaint`).
+    ensureStoryArt(this, width);
+    parts.push(this.add.image(0, feet - 4 - STORY_GROUND_RISE, STORY_ATLAS, 'ground').setOrigin(0, 0).setDepth(0));
 
     const keranaX = kind === 'taken' ? width * 0.58 : kind === 'wake' ? width * 0.42 : width * 0.3;
     // Las hojas de Kerana y de Tau miran a la derecha. En el rapto se miran.
@@ -188,10 +211,18 @@ export class StoryScene extends Phaser.Scene {
     if (kind === 'wake' && kerana) {
       const handX = kerana.x + (kerana.flipX ? -1 : 1) * kerana.displayWidth * 0.16;
       const handY = kerana.y - kerana.displayHeight * 0.42;
-      const glow = this.add.ellipse(handX, handY, 28, 18, 0xf2c14e, 0.35).setDepth(0);
-      const core = this.add.circle(handX, handY, 4, 0xfff2c0).setDepth(0);
-      this.tweens.add({ targets: glow, alpha: 0.12, scaleX: 1.15, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      parts.push(glow, core);
+      // S134: la luz de Angatupyry en la mano: un halo cálido en escalones, rayos suaves que giran despacio y una
+      // estrellita en el centro. Respira; con «Destellos» apagado, quieta.
+      const K = 2;
+      const glow = this.add.image(handX, handY, STORY_ATLAS, 'hand_glow').setScale(1 / K).setBlendMode(Phaser.BlendModes.ADD).setDepth(0);
+      const rays = this.add.image(handX, handY, STORY_ATLAS, 'hand_rays').setScale(1 / K).setBlendMode(Phaser.BlendModes.ADD).setDepth(0);
+      const core = this.add.image(handX, handY, STORY_ATLAS, 'hand_core').setScale(1 / K).setBlendMode(Phaser.BlendModes.ADD).setDepth(0);
+      if (SaveManager.current.settings.flashes) {
+        this.tweens.add({ targets: glow, alpha: 0.7, scale: 0.92 / K, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: rays, angle: 360, duration: 24000, repeat: -1 });
+        this.tweens.add({ targets: rays, alpha: 0.6, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+      parts.push(glow, rays, core);
     }
     return parts;
   }

@@ -1027,6 +1027,23 @@ export const GAMEPLAY = {
     /** Pasto: separación y alto de las matas (px); inclinación en el aviso y en la ráfaga (grados). */
     grassSpacing: 12,
     grassHeight: 7,
+    /**
+     * S134: las matas en pixel art (`windGrassPaint.ts`): cuántas formas de mata, cuántos cuadros de doblez (de
+     * `minBend`, contra el viento, a 1, la ráfaga entera) y cuánto se corre la punta (px). El vaivén (en doblez, de 0 a
+     * 1) en calma, en el aviso y en la ráfaga; su velocidad (rad/s, más rápida en la ráfaga) y el desfase entre matas.
+     */
+    grassArt: {
+      variants: 3,
+      frames: 12,
+      minBend: -0.35,
+      reachPx: 5,
+      swayCalm: 0.08,
+      swayWarn: 0.16,
+      swayGust: 0.22,
+      swaySpeed: 2.2,
+      swaySpeedGust: 7,
+      phaseStep: 0.7,
+    },
     warnLeanDeg: 15,
     gustLeanDeg: 40,
     /** Partículas de viento: velocidad (px/s), vida (ms) y probabilidad por frame. */
@@ -1716,8 +1733,6 @@ export const GAMEPLAY = {
     slotSize: 10,
     slotSpacing: 12,
     lineAbovePx: 12,
-    boardColor: 0x7a5636,
-    boardEdge: 0x3a2616,
     rootColor: 0x4a3220,
     rootLight: 0x7a5a38,
     leafColor: 0x4f7a34,
@@ -1837,6 +1852,12 @@ export const GAMEPLAY = {
     intensity: 1.4,
     /** Tiempo entre una vela y la siguiente (ms). */
     gapMs: 120,
+    /**
+     * S134: las velas en pixel art (`luisonPropsPaint.ts`) a `detail` píxeles por unidad: cuántas formas (por alto de
+     * cera, de `minHeightPx` a `maxHeightPx` px de arte), cuadros de la llama, cada cuánto tiembla (ms; quieta sin
+     * «Destellos»), radio del halo (px de arte) y su alfa.
+     */
+    art: { detail: 2, variants: 5, minHeightPx: 8, maxHeightPx: 18, flames: 6, flickerMs: 90, glowRadiusPx: 16, glowAlpha: 0.7 },
   },
 
   /** Luisón (GDD §6.7): 18 golpes, 3 fases de 6. Lugares en tiles desde el borde izquierdo de la arena (ver l7.txt). */
@@ -1854,6 +1875,13 @@ export const GAMEPLAY = {
     /** Lápida del centro (tile) y su alto (px). */
     tombTile: 20,
     tombHeight: 18,
+    /** S134: la lápida en pixel art (`luisonPropsPaint.ts`): ancho (unidades), píxeles por unidad y semilla. */
+    tombArt: { width: 12, detail: 2, seed: 3 },
+    /**
+     * S134 (pendiente 44): el hueso que gira en su mano mientras avisa los huesos, en vez del brazo de rectángulo.
+     * Dónde está la mano: unidades hacia adelante y sobre los pies (a escala 1; crece con él en la fase 2).
+     */
+    boneHand: { forward: 8, rise: 8 },
     startTile: 28,
     /**
      * Huesos (S89; antes terrones, de ahí los nombres `clod*`): cuántos por ataque, espera entre uno y otro (ms),
@@ -2127,6 +2155,11 @@ export const GAMEPLAY = {
     shallowSpeedFactor: 0.6,
     /** Alto del agua baja que se dibuja sobre los pies (px). */
     shallowDepthPx: 6,
+    /**
+     * S134: el agua baja en pixel art (`shallowWaterPaint.ts`): cuántos cuadros tiene el bucle de las ondas, cada
+     * cuánto cambia (ms) y la semilla. Los brillos del sol titilan solo con «Destellos».
+     */
+    shallowArt: { frames: 8, frameMs: 150, seed: 7 },
     /** Salpicaduras al correr en agua baja (ms entre una y otra). */
     splashEveryMs: 120,
     /** Camalote: se hunde tras pisarlo, reaparece y ciclo automático (fase 3 del jefe). */
@@ -2765,6 +2798,11 @@ export const GAMEPLAY = {
     drift: 3,
     blinkMs: 900,
     depth: 12,
+    /**
+     * S134: la luciérnaga en pixel art (`glowPaint.paintFirefly`, a 2 px por unidad) con su halo tramado: radio del
+     * halo (px de arte), su alfa máximo, cada cuánto baten las alas (ms) y el alfa fijo sin «Destellos» (no parpadea).
+     */
+    art: { haloRadiusPx: 9, haloAlpha: 0.8, wingMs: 70, steadyAlpha: 0.85 },
   },
 
   backdrop: {

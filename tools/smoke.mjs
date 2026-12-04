@@ -1181,6 +1181,8 @@ async function main() {
         // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
         breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         drawn: s.breakables.every((b) => b.look.length > 0),
+        // S134: el agua baja dibujada en pixel art (una imagen con sus cuadros), no el rectángulo celeste.
+        shallowArt: s.children.list.some((o) => o.type === 'Image' && o.texture.key.startsWith('shallow-')),
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
         // S23: enemigos (el guasu es el ñakurutu en grande) y la red de seguridad (S39: el hueco del premio queda marcado mientras su fardo esté sano).
@@ -1200,6 +1202,7 @@ async function main() {
         l2Info.brittle === 7 &&
         l2Info.breakableArt &&
         l2Info.drawn &&
+        l2Info.shallowArt &&
         l2Info.checkpoints === 4 &&
         l2Info.feathers === 3 &&
         l2Info.enemies.jakare === 3 &&
@@ -1211,7 +1214,7 @@ async function main() {
         l2Info.guardianScale > 2 &&
         // S39: con los rompibles sanos se marcan los bolsillos cerrados (tests/trap.test.ts).
         l2Info.traps === 9,
-      `nivel 2: 22 plataformas (3 verticales), 1 piedra, 5 hongos, 2 rocas y 7 fardos dibujados, 4 fuegos, 3 plumas, enemigos con el ñakurutu guasu y 4 jakare guasu, encierros solo en el hueco del premio y el nido del inicio, cerrados por fardos (${JSON.stringify(l2Info)})`,
+      `nivel 2: 22 plataformas (3 verticales), 1 piedra, 5 hongos, 2 rocas y 7 fardos dibujados, el agua baja dibujada, 4 fuegos, 3 plumas, enemigos con el ñakurutu guasu y 4 jakare guasu, encierros solo en el hueco del premio y el nido del inicio, cerrados por fardos (${JSON.stringify(l2Info)})`,
     );
     // El tajo normal no rompe la roca agrietada del peñasco (x 14-16); el piloto la rompe después con el cargado.
     await l2Run.evaluate(() => {
@@ -1704,6 +1707,8 @@ async function main() {
         // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
         breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         wind: s.windZones.length,
+        // S134: el pasto del viento, matas de pixel art (imágenes) en cada zona.
+        windArt: s.windZones.every((w) => w.tufts.length > 0 && w.tufts.every((t) => t.type === 'Image')),
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
         enemies: s.enemies.reduce((acc, e) => ({ ...acc, [e.def.id]: (acc[e.def.id] ?? 0) + 1 }), {}),
@@ -1721,11 +1726,12 @@ async function main() {
         l3Info.brittle === 5 &&
         l3Info.breakableArt &&
         l3Info.wind === 12 &&
+        l3Info.windArt &&
         l3Info.checkpoints === 4 &&
         l3Info.feathers === 3 &&
         l3Info.enemies.karakara === 9 &&
         l3Info.traps === 0,
-      `nivel 3: 19 plataformas (3 verticales), 2 piedras y 1 reja, 6 hongos (S26: el del pozo de salida de la cueva; S36: el dormido de la copa 3), 2 tacurúes agrietados y 5 fardos, 12 zonas de viento, 4 fuegos, 3 plumas, 9 karakara, ningún encierro (${JSON.stringify(l3Info)})`,
+      `nivel 3: 19 plataformas (3 verticales), 2 piedras y 1 reja, 6 hongos (S26: el del pozo de salida de la cueva; S36: el dormido de la copa 3), 2 tacurúes agrietados y 5 fardos, 12 zonas de viento con sus matas, 4 fuegos, 3 plumas, 9 karakara, ningún encierro (${JSON.stringify(l3Info)})`,
     );
     // Zona de ritmo: mientras corre el piloto, el viento en contra de cada encuentro sopla cuando las balsas llegan y
     // amaina con ellas juntas (lo mismo que tests/rhythm.test.ts, ahora en el juego).

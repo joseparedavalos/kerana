@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { artOrPlaceholder, type ArtLook } from '../assets/art';
 import { GAMEPLAY } from '../config/gameplay';
+import { uploadAtlas } from '../systems/pixelArt';
+import { paintPlaque, PLAQUE_K } from './offeringPaint';
 
 const CFG = GAMEPLAY.offering;
 const SLOT_PH = 'offering_slot';
@@ -37,10 +39,11 @@ export class OfferingDoor {
     const py = frontY - CFG.plaqueHeightPx;
     this.plaque = scene.add.container(cx, py).setDepth(4);
     const w = CFG.slotSpacing * needed + 6;
-    const board = scene.add.graphics();
-    board.fillStyle(CFG.boardEdge).fillRect(-w / 2 - 1, -CFG.slotSize / 2 - 3, w + 2, CFG.slotSize + 6);
-    board.fillStyle(CFG.boardColor).fillRect(-w / 2, -CFG.slotSize / 2 - 2, w, CFG.slotSize + 4);
-    this.plaque.add(board);
+    // S134: la tablita de madera tallada, con los huecos para las chipas (`offeringPaint`), del tamaño de la de antes.
+    const size = { width: w + 2, height: CFG.slotSize + 6, slots: needed, spacing: CFG.slotSpacing, slotSize: CFG.slotSize };
+    const key = `offering_plaque_${needed}`;
+    uploadAtlas(scene, key, [{ name: 'p', px: paintPlaque(size) }]);
+    this.plaque.add(scene.add.image(0, 0, key, 'p').setScale(1 / PLAQUE_K));
     for (let i = 0; i < needed; i++) {
       const slot = scene.add.image((i - (needed - 1) / 2) * CFG.slotSpacing, 0, this.empty.key);
       slot.setScale(this.empty.scale * this.slotFit(this.empty));
