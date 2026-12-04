@@ -125,6 +125,8 @@ interface Breakable {
   /** El bloque entero (incluye a este) y su dibujo; se arman en `linkBreakables`. */
   group: Breakable[];
   look: Phaser.GameObjects.GameObject[];
+  /** S133: rompe el dibujo del bloque (los pedazos que vuelan). */
+  shatter: (flashes: boolean) => void;
   broken: boolean;
 }
 
@@ -1636,10 +1638,16 @@ export class LevelScene extends Phaser.Scene {
     });
     const backing = this.breakableBacking();
     for (const g of groups.values()) {
-      const look = drawBreakables(this, g[0].kind, g.map((b) => b.zone), this.tileRockLook(), g[0].kind === 'liana' ? null : backing);
+      const art = drawBreakables(this, g[0].kind, g.map((b) => b.zone), this.tileRockLook(), g[0].kind === 'liana' ? null : backing, {
+        biome: this.def.biome,
+        keyPrefix: `brk-${this.def.id}`,
+        flashes: () => SaveManager.current.settings.flashes,
+        selfLit: this.darkness ? (o) => this.darkness?.glow(o) : undefined,
+      });
       for (const b of g) {
         b.group = g;
-        b.look = look;
+        b.look = art.objects;
+        b.shatter = art.shatter;
       }
     }
   }
@@ -1663,6 +1671,7 @@ export class LevelScene extends Phaser.Scene {
     };
     return {
       solidAt: (x, y) => !breakable.has(`${x},${y}`) && tileAt(x, y) !== null,
+      filledAt: (x, y) => tileAt(x, y) !== null,
       tileArtAt: (x, y) => {
         const t = tileAt(x, y);
         const at = t?.tileset?.getTileTextureCoordinates(t.index) as { x: number; y: number } | null | undefined;
@@ -1731,6 +1740,8 @@ export class LevelScene extends Phaser.Scene {
       }
       this.dust.emitParticleAt(b.zone.centerX, b.zone.centerY, b.block ? 10 : 4);
     }
+    // S133: el fardo y la roca se parten en pedazos del mismo dibujo (la liana ya cayó arriba).
+    if (hit.kind !== 'liana') hit.shatter(SaveManager.current.settings.flashes);
     for (const obj of hit.look) obj.destroy();
     hit.look.length = 0;
     this.dropPickupsFrom(hit.group);
@@ -2278,7 +2289,7 @@ export class LevelScene extends Phaser.Scene {
           const kind = parseBreakableKind(objectProp(obj, 'kind'));
           const isLiana = kind === 'liana';
           const hitsLeft = isLiana ? GAMEPLAY.breakable.lianaHits : kind === 'brittle' ? GAMEPLAY.breakable.brittleHits : 1;
-          const b: Breakable = { zone, kind, needsCharge: needsChargedSlash(kind), hitsLeft, group: [], look: [], broken: false };
+          const b: Breakable = { zone, kind, needsCharge: needsChargedSlash(kind), hitsLeft, group: [], look: [], shatter: () => undefined, broken: false };
           if (isLiana) {
             // S129: el cuerpo de choque no se ve: el dibujo es la liana de `BreakableLook`. El tamaño y el lugar no cambian.
             b.block = this.add.rectangle(zone.x + zone.width / 2 - 3, zone.y, 6, zone.height, LIANA_COLOR).setOrigin(0, 0).setDepth(3).setVisible(false);

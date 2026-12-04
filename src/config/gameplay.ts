@@ -118,30 +118,44 @@ export const GAMEPLAY = {
     // S22: bloque frágil ("%", tajo normal) y aspecto propio de cada clase, distinto del terreno.
     /** Golpes normales que aguanta un bloque frágil. */
     brittleHits: 1,
-    /** Roca agrietada (pide el tajo cargado): piedra gris azulada con grietas que brillan con la luz del tajo. */
-    rockColor: 0x6e7487,
-    rockEdgeColor: 0xa3a9bd,
-    rockCrackColor: 0x24263a,
+    /**
+     * Roca agrietada (pide el tajo cargado): la luz de sus grietas (el dorado del tajo cargado) late entre estas
+     * opacidades, con este período (ms). S133: el dibujo de la roca y del fardo, en `art` (abajo); el color de la luz
+     * tiñe la de las casillas del tileset (l2, l4 y l5).
+     */
     rockGlowColor: 0xf2c14e,
-    /** El brillo de las grietas late entre estas opacidades, con este período (ms). */
     rockGlowAlphaMin: 0.3,
     rockGlowAlphaMax: 0.95,
     rockGlowPulseMs: 900,
-    /** Bloque frágil (tajo normal): fardo de totora seca, paja clara con hebras y una atadura. */
-    brittleColor: 0xd2ab62,
-    brittleStrandColor: 0x8e6a32,
-    brittleTieColor: 0xf0deaa,
     /**
      * S130: el respaldo al pie de los rompibles (pendiente 81). El autotile deja el borde de la vecina sólida hacia el
      * bloque (puntas de pasto, muescas del techo) y entre los dos se veía el fondo. Detrás de la vecina, en `px` píxeles
      * desde el borde que comparte con el bloque, va el material del bloque (a `depth`, debajo de Ground y encima de los
      * fondos); se ve solo por los huecos del borde y se borra al romperse. 8 cubre las bandas más hondas medidas (7 px, el
-     * techo de l4). `rockShadowColor`: el canto de abajo y de la derecha de la roca gris (su grieta sobre el gris).
+     * techo de l4). S133: el color de cada franja es el que más se repite en el borde del dibujo que da a la vecina.
      */
     backing: {
       px: 8,
       depth: -0.5,
-      rockShadowColor: 0x45495d,
+    },
+    /**
+     * S133: el fardo y la roca en pixel art (`src/entities/breakablePaint.ts`; los colores de cada bioma, en
+     * `BREAKABLE_LOOKS`). `marginPx`: lo que el dibujo puede salir del bloque hacia el aire (las puntas de la paja).
+     * `cordGapPx`: entre una cuerda del fardo y la siguiente. `pieceCellPx`: el tamaño de los pedazos al romperse (la
+     * roca se parte por sus facetas). Con «Destellos» apagado la luz de las grietas no late: queda en `glowSteadyAlpha`.
+     * `shatter`: los pedazos (el bloque mismo, siempre) saltan `liftPx`/s hacia arriba y `spreadPx`/s hacia afuera, caen
+     * con `gravity` px/s², se asientan en el piso del bloque, giran hasta `spinDeg`/s y se apagan desde `fadeFrom` de `ms`.
+     * Solo con «Destellos»: `wisps` (briznas del fardo que caen meciéndose) y `sparks` (chispas de la luz y granos de roca).
+     */
+    art: {
+      marginPx: 3,
+      cordGapPx: [17, 23] as const,
+      pieceCellPx: { brittle: 10, rock: 13 },
+      glowSteadyAlpha: 0.7,
+      depth: 5,
+      shatter: { ms: 620, liftPx: 120, spreadPx: 75, gravity: 620, spinDeg: 240, fadeFrom: 0.5, slide: 0.25 },
+      wisps: { perTile: 3, max: 14, ms: 1100, fallPx: 34, spreadPx: 26, swayPx: 5 },
+      sparks: { perTile: 3, max: 14, ms: 420, spreadPx: 150, liftPx: 90, gravity: 300 },
     },
     /**
      * Liana (se corta con el tajo normal). S129: dibujada en pixel art (`src/entities/lianaPaint.ts`): el dibujo sube
