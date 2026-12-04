@@ -1178,6 +1178,8 @@ async function main() {
         bouncers: s.bouncers.map((b) => b.motor.state).join(','),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
+        // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
+        breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         drawn: s.breakables.every((b) => b.look.length > 0),
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
@@ -1196,6 +1198,7 @@ async function main() {
         l2Info.bouncers === 'ready,ready,ready,ready,asleep' &&
         l2Info.rocks === 2 &&
         l2Info.brittle === 7 &&
+        l2Info.breakableArt &&
         l2Info.drawn &&
         l2Info.checkpoints === 4 &&
         l2Info.feathers === 3 &&
@@ -1698,6 +1701,8 @@ async function main() {
         bouncers: s.bouncers.map((b) => b.motor.state).join(','),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
+        // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
+        breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         wind: s.windZones.length,
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
@@ -1714,6 +1719,7 @@ async function main() {
         l3Info.bouncers === 'asleep,ready,ready,ready,asleep,ready' &&
         l3Info.rocks === 2 &&
         l3Info.brittle === 5 &&
+        l3Info.breakableArt &&
         l3Info.wind === 12 &&
         l3Info.checkpoints === 4 &&
         l3Info.feathers === 3 &&
@@ -1913,6 +1919,8 @@ async function main() {
         guasu: s.cows.filter((c) => c.scaleX > 1).length,
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
+        // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
+        breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         tejas: s.fallingHazards.length,
         fog: s.fogZones.length,
         checkpoints: s.checkpoints.length,
@@ -1936,6 +1944,7 @@ async function main() {
         l4Info.guasu === 1 &&
         l4Info.rocks === 3 &&
         l4Info.brittle === 6 &&
+        l4Info.breakableArt &&
         l4Info.tejas === 13 &&
         l4Info.fog === 4 &&
         l4Info.checkpoints === 4 &&
@@ -2211,6 +2220,8 @@ async function main() {
         crumbleArt: s.crumbles.every((c) => c.art && !c.branch.visible && c.branch.body.width === 48 && c.branch.body.height === 6),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
+        // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
+        breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
         enemies: s.enemies.reduce((acc, e) => ({ ...acc, [e.def.id]: (acc[e.def.id] ?? 0) + 1 }), {}),
@@ -2233,6 +2244,7 @@ async function main() {
         l5Info.crumbleArt &&
         l5Info.rocks === L5_COUNTS.rocks &&
         l5Info.brittle === L5_COUNTS.brittle &&
+        l5Info.breakableArt &&
         l5Info.checkpoints === 4 &&
         l5Info.feathers === 3 &&
         l5Info.enemies.kuati === L5_COUNTS.kuati &&
@@ -2546,6 +2558,8 @@ async function main() {
         crumbleArt: s.crumbles.every((c) => c.art && !c.branch.visible && c.branch.body.width === 48 && c.branch.body.height === 6),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
+        // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
+        breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
         enemies: s.enemies.reduce((acc, e) => ({ ...acc, [e.def.id]: (acc[e.def.id] ?? 0) + 1 }), {}),
@@ -2571,6 +2585,7 @@ async function main() {
         l6Info.crumbleArt &&
         l6Info.rocks === L6_COUNTS.rocks &&
         l6Info.brittle === L6_COUNTS.brittle &&
+        l6Info.breakableArt &&
         l6Info.checkpoints === 4 &&
         l6Info.feathers === 3 &&
         l6Info.enemies.taitetu === L6_COUNTS.taitetu &&
@@ -2924,6 +2939,8 @@ async function main() {
         awnings: s.bouncers.every((b) => b.awning && b.cap.alpha === 0 && b.cap.body.width === 32 && b.cap.body.height === 5),
         rocks: [...groups].filter((g) => g[0].kind === 'rock').length,
         brittle: [...groups].filter((g) => g[0].kind === 'brittle').length,
+        // S133: cada fardo y cada roca dibujado en pixel art (una imagen; la roca del tileset de l2, l4 y l5, su luz).
+        breakableArt: s.breakables.every((b) => b.kind === 'liana' || b.look.some((o) => o.type === 'Image')),
         checkpoints: s.checkpoints.length,
         feathers: s.pickups.filter((p) => p.kind === 'pluma').length + s.feathers,
         enemies: s.enemies.reduce((acc, e) => ({ ...acc, [e.def.id]: (acc[e.def.id] ?? 0) + 1 }), {}),
@@ -2956,6 +2973,7 @@ async function main() {
         l7RunInfo.awnings &&
         l7RunInfo.rocks === C7.rocks &&
         l7RunInfo.brittle === C7.brittle &&
+        l7RunInfo.breakableArt &&
         l7RunInfo.checkpoints === 4 &&
         l7RunInfo.feathers === 3 &&
         l7RunInfo.enemies.mbopi === C7.mbopi &&
