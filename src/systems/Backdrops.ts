@@ -54,7 +54,8 @@ const EICHU_GLOW = 3;
 const EICHU_GLOW_ALPHA = 0.3;
 const EICHU_TWINKLE_MS = 1400;
 /** Estrella de Eichu todavía apagada (mapa, GDD §8.4): un punto muy tenue, sin halo ni titilar. */
-const EICHU_DIM_ALPHA = 0.22;
+/** Las apagadas (el mapa del mundo): una estrellita quieta, más chica que la encendida, y tenue. */
+const EICHU_DIM_ALPHA = 0.45;
 
 function gradient(scene: Phaser.Scene, x: number, y: number, w: number, h: number, top: number, bottom: number): Phaser.GameObjects.Graphics {
   return scene.add.graphics().fillGradientStyle(top, top, bottom, bottom, 1).fillRect(x, y, w, h);
@@ -145,12 +146,12 @@ export function addEichu(
     const x = Math.round(place.x * width + star.x * place.size);
     const y = Math.round(place.y * height + star.y * place.size);
     const r = eichuRadius(star.mag);
-    if (lit && !lit[i]) {
-      parts.push(scene.add.image(x, y, STAR_ATLAS, twinkleFrame(0)).setScale(1 / STAR_K).setAlpha(EICHU_DIM_ALPHA));
-      return;
-    }
     // Las más brillantes crecen más al titilar.
     const max = Math.max(1, Math.min(EICHU_FRAMES - 1, Math.round(r * 1.7)));
+    if (lit && !lit[i]) {
+      parts.push(scene.add.image(x, y, STAR_ATLAS, twinkleFrame(Math.round(max * 0.5))).setScale(1 / STAR_K).setAlpha(EICHU_DIM_ALPHA));
+      return;
+    }
     const halo = scene.add.image(x, y, STAR_ATLAS, 'eichu_halo').setScale((r * EICHU_GLOW) / EICHU_HALO_R).setAlpha(EICHU_GLOW_ALPHA).setBlendMode(Phaser.BlendModes.ADD);
     const img = scene.add.image(x, y, STAR_ATLAS, twinkleFrame(Math.round(max * 0.5))).setScale(1 / STAR_K).setBlendMode(Phaser.BlendModes.ADD);
     parts.push(halo, img);
