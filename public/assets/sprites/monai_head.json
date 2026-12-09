@@ -2,7 +2,7 @@
   "key": "monai_head",
   "frameWidth": 76,
   "frameHeight": 68,
-  "frames": 18,
+  "frames": 26,
   "detail": 2,
   "anims": {
     "monai_head_attack": {
@@ -33,9 +33,16 @@
     },
     "monai_head_idle": {
       "frames": [
-        0
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
       ],
-      "frameRate": 1,
+      "frameRate": 8,
       "repeat": -1
     }
   }
