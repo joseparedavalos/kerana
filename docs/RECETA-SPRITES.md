@@ -69,7 +69,12 @@ S43 agregó esta opción al pipeline (con su prueba). Con `"ignore": true` la ho
 }
 ```
 
-El reposo es el fotograma 0 de `attack` (boca cerrada), quieto. Cuando llegue la hoja nueva: se saca el `ignore` (la hoja pasa a `{ "align": "top", "anchor": "cell" }`, como las otras), la línea `idle` de `anims` queda `{ "fps": 8, "loop": true }` y se corre `npm run sprites`. El archivo malo no se borra hasta que esté el nuevo: el pipeline lo ignora.
+Así estuvo de S43 a S134: el reposo era el fotograma 0 de `attack` (boca cerrada), quieto. Cuando llegó la hoja nueva (S135): se saca el `ignore` (la hoja pasa a `{ "align": "top", "anchor": "cell" }`, como las otras), la línea `idle` de `anims` queda `{ "fps": 8, "loop": true }` y se corre `npm run sprites`. El archivo malo no se borra hasta que esté el nuevo: el pipeline lo ignora.
+
+Dos opciones por hoja que salieron de esa hoja nueva (S135; 1024 × 128, fondo magenta, píxeles de arte de 2 px):
+
+- **`refHeight`**: alto de referencia fijo en px de origen. Con la escala automática (0,556) la textura salía con puntitos claros; con `"refHeight": 80` la escala es 0,5 exacta y cada píxel de arte da uno de textura. Conviene buscar una escala que sea 1 / el tamaño del píxel de arte.
+- **`magentaEdge`**: pasadas que vuelven transparente el borde con tinte magenta (la mezcla del contorno negro con el fondo, de oscura a rosada). El tinte pide azul y rojo sobre el verde y el azul cerca del rojo, así que la lengua roja no entra. Se usa solo en la hoja que lo necesita: `"idle": { "align": "top", "anchor": "cell", "refHeight": 80, "magentaEdge": 3 }`.
 
 ## 6. Qué le falta a cada jefe
 
@@ -79,7 +84,7 @@ Los ocho tienen una hoja de reposo en `raw/` (S13b), que el juego dibuja encima 
 |---|---|---|---|
 | Teju Jagua | `teju_jagua/head/idle_8x1` (cabeza con cuello) | Por código: el juego tiñe la cabeza de 7 colores y la oscurece al dormir; el fuego, los cuellos, el halo y las estrellitas de cabeza expuesta se dibujan | Mordida (attack) y cabeza expuesta (hurt) de la cabeza, sin cuello si la sesión de datos lo pide así |
 | Mbói Tu'ĩ | `mboi_tui/idle_8x1` (cabeza y cuello) | Tintes: el cuello se hincha y se tiñe de celeste antes del escupitajo y destella al recibir el golpe; el agua y las vueltas, por código | Graznido con el pico abierto (attack) y golpeada (hurt) |
-| Moñái | `monai/head/` `attack_10x1`, `daze_8x1` (e `idle_8x1`, ignorada) | Con hojas propias desde S43 | **Regenerar `idle_8x1` con transparencia** (pendiente 8 de `PENDIENTES.md`) |
+| Moñái | `monai/head/` `idle_8x1` (S135), `attack_10x1`, `daze_8x1` | Con hojas propias desde S43 | Nada |
 | Jasy Jatere | `jasy_jatere/idle_8x1` | Tintes: se aclara al volverse invisible, el bastón brilla en el aviso de chispas, destello blanco al golpe | Run, attack (chispas con el bastón), hurt y la variante sin bastón (`raw/jasy_jatere/nostaff/`) |
 | Kurupi | `kurupi/idle_8x1` | Tintes y destello blanco | Run, attack (pisotón o silbido) y hurt |
 | Ao Ao | `ao_ao/run_8x1` (su hoja de reposo es la carrera) | Tintes y destello blanco | Idle quieto, attack (erguido en dos patas, zarpazo) y hurt |

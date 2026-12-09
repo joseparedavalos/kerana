@@ -74,6 +74,11 @@ const CHROMA_EDGE = { minRed: 150, minBlue: 100, maxGreen: 60 };
  * iguales). No toca la madera encalada de la carreta ni el crema de los hongos (cálidos), ni el agua (azulada).
  */
 const WHITE_EDGE = { minLight: 140, maxSpread: 30 };
+/**
+ * Tinte magenta del borde suavizado (S135, la cabeza quieta de Moñái): mezcla del contorno negro con el fondo magenta,
+ * de oscura a rosada. Azul y rojo sobre el verde, y el azul cerca del rojo; la lengua roja (azul bajo) no entra.
+ */
+const MAGENTA_TINT = { margin: 15, minBlueRatio: 0.45 };
 
 /** Predicados de color del contorno (r, g, b) → es resto del Chroma key. */
 export const EDGE_COLORS = {
@@ -82,6 +87,8 @@ export const EDGE_COLORS = {
   magenta: (r, g, b) => r - g >= MAGENTA_EDGE_MARGIN && b - g >= MAGENTA_EDGE_MARGIN,
   chroma: (r, g, b) => r >= CHROMA_EDGE.minRed && b >= CHROMA_EDGE.minBlue && g <= CHROMA_EDGE.maxGreen,
   white: (r, g, b) => Math.min(r, g, b) >= WHITE_EDGE.minLight && Math.max(r, g, b) - Math.min(r, g, b) <= WHITE_EDGE.maxSpread,
+  magentaTint: (r, g, b) =>
+    r - g >= MAGENTA_TINT.margin && b - g >= MAGENTA_TINT.margin && b >= MAGENTA_TINT.minBlueRatio * r,
 };
 
 /**
@@ -390,6 +397,8 @@ export function processCharacter(name, sheets, config = {}) {
     if (passes > 0) bg += ` · borde verde −${removeGreenEdge(sheet.img, passes, margin)}px`;
     // despill (S70): el verde que queda adentro pasa a gris; va después del borde, que se borra entero.
     if (opts.despill ?? config.despill) bg += ` · despill ${despillGreen(sheet.img)}px`;
+    // magentaEdge (S135): pasadas que vuelven transparente el borde con tinte magenta (solo en la hoja que lo pide).
+    if (opts.magentaEdge > 0) bg += ` · borde magenta −${removeColorEdge(sheet.img, opts.magentaEdge, EDGE_COLORS.magentaTint)}px`;
     const cells = sliceCells(sheet.img, sheet.cols, sheet.rows);
     if (opts.cropBottom > 0) for (const c of cells) clearBottomRows(sheet.img, c, opts.cropBottom);
     const bounds = cells.map((c) => opaqueBounds(sheet.img, c));
