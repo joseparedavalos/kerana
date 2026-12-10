@@ -15,5 +15,6 @@ Cada asset de terceros se anota aquí con su autor, URL y licencia.
 ## Software
 
 - [Phaser 4](https://phaser.io): licencia MIT.
+- [Electron](https://www.electronjs.org) y [electron-builder](https://www.electron.build), solo en la versión de escritorio (`desktop/`): licencia MIT. Electron incluye Chromium, con sus propias licencias (el archivo `LICENSES.chromium.html` que acompaña al ejecutable).
 - [Vite](https://vite.dev), [Vitest](https://vitest.dev) y [TypeScript](https://www.typescriptlang.org): licencias MIT y Apache 2.0.
 - [ZzFX](https://github.com/KilledByAPixel/ZzFX) de Frank Force: licencia MIT. Genera la música (desde S37), el jingle de la liberación (desde S107) y los efectos de criaturas y de magia (GDD §10.2, §10.3); desde S106 los efectos físicos son grabaciones de Kenney (arriba). Las piezas y el jingle (`src/data/music.ts`) son del proyecto.

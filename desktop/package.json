@@ -1,0 +1,28 @@
+{
+  "name": "kerana-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Kerana · Pokõi ñemoñare para escritorio (Steam): el build web dentro de Electron",
+  "author": "Jose",
+  "main": "main.cjs",
+  "scripts": {
+    "game": "node copy-game.mjs",
+    "start": "node copy-game.mjs && electron .",
+    "dist:win": "node copy-game.mjs && electron-builder --win dir",
+    "dist:linux": "node copy-game.mjs && electron-builder --linux dir"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.joseparedavalos.kerana",
+    "productName": "Kerana",
+    "executableName": "Kerana",
+    "asar": false,
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "preload.cjs", "game/**/*"],
+    "win": { "target": "dir" },
+    "linux": { "target": "dir", "category": "Game" }
+  }
+}

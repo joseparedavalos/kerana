@@ -5,6 +5,8 @@ Revisado el 9 de diciembre de 2026 en S135, contra lo que ya está en `main` has
 
 Primero itch.io, gratis y en navegador. Después Google Play, con el feedback de itch.io. Steam más adelante (S34 y S35, 16 de octubre).
 
+Desde el 10 de diciembre, la prioridad de Jose es Steam. El orden de abajo queda como historial hasta que se reordene el plan; lo de Steam está en su sección.
+
 ## Hecho
 
 - El prólogo se salta y dice por qué se levanta Kerana. Hay figuras. Ella mira a la derecha y Tau queda a su altura.
@@ -245,11 +247,24 @@ Sin resolver todavía:
 - Clasificación de contenido.
 - Íconos y capturas.
 
-## Para cuando vayamos a Steam
+## Steam
+
+La versión de escritorio está en `desktop/` (10 de diciembre): el build web dentro de Electron, en pantalla completa, con `npm run desktop` para probarla y `npm run desktop:win` para la carpeta que se sube a Steam ([desktop/README.md](../desktop/README.md)). Falta probarla en una PC de verdad.
+
+Lo que pide Steam y el juego todavía no tiene:
+
+- **«Salir» en el menú del juego.** Steam no aprueba un build del que no se pueda salir desde un menú. El puente está (`window.keranaDesktop.quit()`): falta la opción en el título y en la pausa, solo en escritorio, con su clave en `es.ts` y `en.ts`.
+- **De dónde salen los MP3 de música** (25 y 26 de noviembre) y con qué licencia. Van en `CREDITS.md`. Si salieron de un generador con IA, que el plan permita uso comercial.
+- **La declaración de IA del cuestionario de contenido.** El arte de `raw/` salió de Grok, y Steam pide describir todo lo generado con IA antes de la revisión.
+- **El tema del final** (hoy suena el del título).
+- Ícono de la aplicación, cápsulas, capturas y trailer.
+- Probar con un mando de verdad (pendiente 20) y en el Steam Deck.
+
+Para después del lanzamiento, o si da el tiempo:
 
 - Demo de unos 30–40 minutos (nivel 1 y un pedazo del 2) que termine con «Wishlist el juego completo».
-- Logros. Los mejores tiempos ya se guardan y se ven en «Nivel completado» y en el mapa (S81).
-- Cápsula, trailer que abra con gameplay, control y Steam Deck.
+- Logros (con `steamworks.js`). Los mejores tiempos ya se guardan y se ven en «Nivel completado» y en el mapa (S81).
+- La nube de Steam para la partida.
 - Portugués.
 
 ## Ideas sin fecha
