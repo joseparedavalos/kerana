@@ -10,6 +10,7 @@ export const en: Record<TextKey, string> = {
   'title.continue': 'Continue',
   'title.options': 'Options',
   'title.credits': 'Credits',
+  'title.quit': 'Quit',
   'loading': 'Loading…',
   'key.space': 'Space',
 
@@ -193,6 +194,7 @@ export const en: Record<TextKey, string> = {
   'pause.buttons': 'Buttons',
   'rotate.title': 'Rotate your phone',
   'pause.exit_to_map': 'Back to the map',
+  'pause.quit_game': 'Quit game',
   'options.title': 'Options',
   'options.music': 'Music',
   'options.sfx': 'Sound effects',

@@ -24,7 +24,10 @@
     "tau": "node tools/tau-run.mjs",
     "kurupi": "node tools/kurupi-run.mjs",
     "mobile": "node tools/mobile-check.mjs",
-    "backgrounds": "node tools/backgrounds.mjs"
+    "backgrounds": "node tools/backgrounds.mjs",
+    "desktop": "npm run build && npm --prefix desktop install && npm --prefix desktop start",
+    "desktop-icon": "node tools/desktop-icon.mjs",
+    "desktop:win": "npm run build && npm --prefix desktop install && npm --prefix desktop run dist:win"
   },
   "dependencies": {
     "phaser": "^4.2.1",

@@ -9,6 +9,7 @@ import { addNightSky } from '../systems/Backdrops';
 import { InputManager, type Action } from '../systems/InputManager';
 import { SaveManager } from '../systems/SaveManager';
 import { centerHitArea } from '../systems/hitArea';
+import { canQuitGame, quitGame } from '../systems/desktopShell';
 import { armFullscreenOnTouch } from '../systems/mobileShell';
 import { setupView, VIEW } from '../systems/View';
 import { TitleLook } from './title/TitleLook';
@@ -26,10 +27,12 @@ export class TitleScene extends Phaser.Scene {
   private static introShown = false;
   private inputs!: InputManager;
   private look!: TitleLook;
-  private choices: Array<'start' | 'options' | 'credits'> = ['start', 'options', 'credits'];
+  private choices: Array<'start' | 'options' | 'credits' | 'quit'> = ['start', 'options', 'credits'];
   private selected = 0;
   private optionText!: Phaser.GameObjects.Text;
   private creditText!: Phaser.GameObjects.Text;
+  /** «Salir», solo en la versión de escritorio. */
+  private quitText: Phaser.GameObjects.Text | null = null;
   /** Lo que marca la opción 'start': «Continuar» con partida o «Tocá la pantalla» sin ella. */
   private startText!: Phaser.GameObjects.Text;
   private hint: Phaser.GameObjects.Text | null = null;
@@ -74,8 +77,19 @@ export class TitleScene extends Phaser.Scene {
       this.hint = this.menuText(cx, row1, t('title.tap'), MENU.selected);
       this.startText = this.hint;
     }
-    this.optionText = this.sideLink(cx - MENU.columnGap, row2, 'title.options', () => this.scene.start('Options', { returnScene: 'Title' }));
-    this.creditText = this.sideLink(cx + MENU.columnGap, row2, 'title.credits', () => this.scene.start('Credits'));
+    if (canQuitGame()) {
+      // Escritorio: Opciones · Créditos · Salir en la segunda fila (Steam pide poder salir desde un menú del juego).
+      const gap = MENU.desktopColumnGap;
+      this.optionText = this.sideLink(cx - gap, row2, 'title.options', () => this.scene.start('Options', { returnScene: 'Title' }));
+      this.creditText = this.sideLink(cx, row2, 'title.credits', () => this.scene.start('Credits'));
+      this.quitText = this.sideLink(cx + gap, row2, 'title.quit', () => quitGame());
+      this.choices = ['start', 'options', 'credits', 'quit'];
+    } else {
+      this.optionText = this.sideLink(cx - MENU.columnGap, row2, 'title.options', () => this.scene.start('Options', { returnScene: 'Title' }));
+      this.creditText = this.sideLink(cx + MENU.columnGap, row2, 'title.credits', () => this.scene.start('Credits'));
+      this.quitText = null;
+      this.choices = ['start', 'options', 'credits'];
+    }
 
     if (!hasSave) {
       this.add
@@ -111,6 +125,7 @@ export class TitleScene extends Phaser.Scene {
       const choice = this.choices[this.selected];
       if (choice === 'options') this.scene.start('Options', { returnScene: 'Title' });
       else if (choice === 'credits') this.scene.start('Credits');
+      else if (choice === 'quit') quitGame();
       else if (SaveManager.hasSave()) this.continueGame();
       else this.startGame();
     }
@@ -184,8 +199,10 @@ export class TitleScene extends Phaser.Scene {
     const choice = this.choices[this.selected];
     this.optionText.setColor(choice === 'options' ? MENU.selected : MENU.color);
     this.creditText.setColor(choice === 'credits' ? MENU.selected : MENU.color);
+    this.quitText?.setColor(choice === 'quit' ? MENU.selected : MENU.color);
     if (this.startText !== this.hint) this.startText.setColor(choice === 'start' ? MENU.selected : MENU.color);
-    this.look.mark(choice === 'start' ? this.startText : choice === 'options' ? this.optionText : this.creditText);
+    const marked = { start: this.startText, options: this.optionText, credits: this.creditText, quit: this.quitText ?? this.creditText }[choice];
+    this.look.mark(marked);
   }
 
   /** El menú aparece al final de la entrada; «Tocá la pantalla» además late suave. */

@@ -5,6 +5,8 @@ Revisado el 9 de diciembre de 2026 en S135, contra lo que ya está en `main` has
 
 Primero itch.io, gratis y en navegador. Después Google Play, con el feedback de itch.io. Steam más adelante (S34 y S35, 16 de octubre).
 
+Desde el 10 de diciembre, la prioridad de Jose es Steam. El orden de abajo queda como historial hasta que se reordene el plan; lo de Steam está en su sección.
+
 ## Hecho
 
 - El prólogo se salta y dice por qué se levanta Kerana. Hay figuras. Ella mira a la derecha y Tau queda a su altura.
@@ -245,11 +247,29 @@ Sin resolver todavía:
 - Clasificación de contenido.
 - Íconos y capturas.
 
-## Para cuando vayamos a Steam
+## Steam
+
+La versión de escritorio está en `desktop/` (10 y 11 de diciembre): el build web dentro de Electron, en pantalla completa, con `npm run desktop` para probarla y `npm run desktop:win` para la carpeta que se sube a Steam ([desktop/README.md](../desktop/README.md)). En la nube (Linux, sin GPU) arranca, suena, guarda, entra a los niveles y sale desde el menú; `npm run desktop:win` arma `Kerana.exe` con el ícono. Falta probarla en una PC con Windows de verdad.
+
+Ya está: «Salir» en el título y en la pausa (solo en escritorio), el ícono (`npm run desktop-icon`) y la música en `CREDITS.md` (Gemini, Lyria).
+
+Lo que pide Steam y el juego todavía no tiene:
+
+- **La declaración de IA del cuestionario de contenido.** El arte de `raw/` salió de Grok y la música de Gemini: Steam pide describir lo que el jugador ve u oye generado con IA antes de la revisión. Conviene que Jose guarde los prompts y las fechas de la música.
+- **El tema del final** (hoy suena el del título).
+- Cápsulas, capturas y trailer.
+- Probar con un mando de verdad (pendiente 20) y en el Steam Deck.
+
+Encontrado al probar la versión de escritorio (11 de diciembre):
+
+- **Sin WebGL, el nivel no arranca.** Con Phaser en Canvas, `ChargeFx` (`src/entities/ChargeFx.ts`, constructor) lee `this.blade.filters!.internal` y los filtros no existen en Canvas: error y pantalla del nivel rota. La app de escritorio fuerza WebGL (por GPU o por software), pero la web en un navegador sin WebGL sigue fallando. Arreglo chico: que los filtros sean opcionales, o pedir WebGL en `src/main.ts`.
+- **El título dice «Tocá la pantalla» también con teclado.** En la PC (web y escritorio) convendría «Pulsá Enter» (`title.press_start` ya existe) cuando el último dispositivo no es táctil.
+
+Para después del lanzamiento, o si da el tiempo:
 
 - Demo de unos 30–40 minutos (nivel 1 y un pedazo del 2) que termine con «Wishlist el juego completo».
-- Logros. Los mejores tiempos ya se guardan y se ven en «Nivel completado» y en el mapa (S81).
-- Cápsula, trailer que abra con gameplay, control y Steam Deck.
+- Logros (con `steamworks.js`). Los mejores tiempos ya se guardan y se ven en «Nivel completado» y en el mapa (S81).
+- La nube de Steam para la partida.
 - Portugués.
 
 ## Ideas sin fecha
