@@ -34,8 +34,13 @@ Deja la carpeta `desktop/release/win-unpacked/` con `Kerana.exe`. Esa carpeta en
 - Nada abre otras ventanas ni sale del juego.
 - El juego ve `window.keranaDesktop` con `quit()` y `toggleFullscreen()`. En la web no existe.
 
+## Salir y el ícono
+
+- **«Salir»** aparece en el título (Opciones · Créditos · Salir) y en la pausa («Salir del juego») solo cuando existe `window.keranaDesktop`: en la web y en el celular no se ve (`src/systems/desktopShell.ts`).
+- **El ícono** es `desktop/build/icon.png` (512 × 512, Kerana quieta y las siete estrellas). Se rehace con `npm run desktop-icon` si cambia el sprite; electron-builder lo mete en `Kerana.exe`.
+- **WebGL:** la app pide la GPU aunque Chromium tenga el driver en su lista negra, y si no hay GPU usa WebGL por software. El juego no anda en Canvas.
+
 ## Falta
 
-- **«Salir» en el menú del juego.** Steam lo pide para aprobar el build: el jugador tiene que poder salir desde un menú del juego. El puente ya está (`window.keranaDesktop.quit()`); falta la opción en el título (y en la pausa), visible solo si existe `window.keranaDesktop`.
-- El ícono de la aplicación (`desktop/build/icon.png`, 512 × 512).
+- Probarla en una PC con Windows (en la nube se probó en Linux, sin GPU).
 - Steamworks (logros, la nube de Steam, el overlay), con `steamworks.js`, cuando haya App ID.

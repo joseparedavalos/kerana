@@ -3884,6 +3884,8 @@ export const GAMEPLAY = {
     menu: {
       rows: [292, 322],
       columnGap: 74,
+      /** Versión de escritorio: la segunda fila lleva Opciones · Créditos · Salir, centradas con esta separación. */
+      desktopColumnGap: 104,
       fontPx: 12,
       color: '#F2EEE3',
       selected: '#F2C14E',

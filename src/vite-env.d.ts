@@ -10,4 +10,6 @@ interface Window {
   __KERANA_READY__?: boolean;
   __KERANA_DEBUG__?: unknown;
   __KERANA_GAME__?: import('phaser').Game;
+  /** Solo en la versión de escritorio (desktop/preload.cjs). */
+  keranaDesktop?: import('./systems/desktopShell').DesktopBridge;
 }

@@ -19,6 +19,10 @@ protocol.registerSchemesAsPrivileged([
 ]);
 // La música arranca sin esperar un gesto del navegador (el juego igual espera su primer toque o tecla).
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// El juego necesita WebGL (sus filtros no existen en Canvas). Con drivers en la lista negra de Chromium,
+// o sin GPU, se usa igual la GPU o el WebGL por software: solo carga contenido propio (app://kerana).
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

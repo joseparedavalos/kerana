@@ -249,16 +249,21 @@ Sin resolver todavía:
 
 ## Steam
 
-La versión de escritorio está en `desktop/` (10 de diciembre): el build web dentro de Electron, en pantalla completa, con `npm run desktop` para probarla y `npm run desktop:win` para la carpeta que se sube a Steam ([desktop/README.md](../desktop/README.md)). Falta probarla en una PC de verdad.
+La versión de escritorio está en `desktop/` (10 y 11 de diciembre): el build web dentro de Electron, en pantalla completa, con `npm run desktop` para probarla y `npm run desktop:win` para la carpeta que se sube a Steam ([desktop/README.md](../desktop/README.md)). En la nube (Linux, sin GPU) arranca, suena, guarda, entra a los niveles y sale desde el menú; `npm run desktop:win` arma `Kerana.exe` con el ícono. Falta probarla en una PC con Windows de verdad.
+
+Ya está: «Salir» en el título y en la pausa (solo en escritorio), el ícono (`npm run desktop-icon`) y la música en `CREDITS.md` (Gemini, Lyria).
 
 Lo que pide Steam y el juego todavía no tiene:
 
-- **«Salir» en el menú del juego.** Steam no aprueba un build del que no se pueda salir desde un menú. El puente está (`window.keranaDesktop.quit()`): falta la opción en el título y en la pausa, solo en escritorio, con su clave en `es.ts` y `en.ts`.
-- **De dónde salen los MP3 de música** (25 y 26 de noviembre) y con qué licencia. Van en `CREDITS.md`. Si salieron de un generador con IA, que el plan permita uso comercial.
-- **La declaración de IA del cuestionario de contenido.** El arte de `raw/` salió de Grok, y Steam pide describir todo lo generado con IA antes de la revisión.
+- **La declaración de IA del cuestionario de contenido.** El arte de `raw/` salió de Grok y la música de Gemini: Steam pide describir lo que el jugador ve u oye generado con IA antes de la revisión. Conviene que Jose guarde los prompts y las fechas de la música.
 - **El tema del final** (hoy suena el del título).
-- Ícono de la aplicación, cápsulas, capturas y trailer.
+- Cápsulas, capturas y trailer.
 - Probar con un mando de verdad (pendiente 20) y en el Steam Deck.
+
+Encontrado al probar la versión de escritorio (11 de diciembre):
+
+- **Sin WebGL, el nivel no arranca.** Con Phaser en Canvas, `ChargeFx` (`src/entities/ChargeFx.ts`, constructor) lee `this.blade.filters!.internal` y los filtros no existen en Canvas: error y pantalla del nivel rota. La app de escritorio fuerza WebGL (por GPU o por software), pero la web en un navegador sin WebGL sigue fallando. Arreglo chico: que los filtros sean opcionales, o pedir WebGL en `src/main.ts`.
+- **El título dice «Tocá la pantalla» también con teclado.** En la PC (web y escritorio) convendría «Pulsá Enter» (`title.press_start` ya existe) cuando el último dispositivo no es táctil.
 
 Para después del lanzamiento, o si da el tiempo:
 

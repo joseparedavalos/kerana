@@ -8,6 +8,7 @@ export const pt = {
   'title.continue': 'Continuar',
   'title.options': 'Opções',
   'title.credits': 'Créditos',
+  'title.quit': 'Sair',
   'loading': 'Carregando…',
   'key.space': 'Espaço',
 
@@ -185,6 +186,7 @@ export const pt = {
   'pause.buttons': 'Botões',
   'rotate.title': 'Gire o telefone',
   'pause.exit_to_map': 'Sair para o mapa',
+  'pause.quit_game': 'Sair do jogo',
   'options.title': 'Opções',
   'options.music': 'Música',
   'options.sfx': 'Efeitos',

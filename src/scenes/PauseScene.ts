@@ -4,10 +4,11 @@ import { t } from '../i18n';
 import { AudioManager } from '../systems/AudioManager';
 import { EventBus, GameEvents } from '../systems/EventBus';
 import { inputDevices, InputManager } from '../systems/InputManager';
+import { canQuitGame, quitGame } from '../systems/desktopShell';
 import { centerHitArea } from '../systems/hitArea';
 import { setupView, VIEW } from '../systems/View';
 
-// Pausa (GDD §8.6): Continuar · (Volver a buscar chipas, S36) · Volver al último fuego (S39; antes «Reiniciar desde el fuego») · Opciones · (Botones, S90, solo en táctil) · Salir al mapa.
+// Pausa (GDD §8.6): Continuar · (Volver a buscar chipas, S36) · Volver al último fuego (S39; antes «Reiniciar desde el fuego») · Opciones · (Botones, S90, solo en táctil) · Salir al mapa · (Salir del juego, solo en escritorio).
 export class PauseScene extends Phaser.Scene {
   private inputs!: InputManager;
   private items: { labelKey: string; action: () => void }[] = [];
@@ -34,6 +35,8 @@ export class PauseScene extends Phaser.Scene {
       // S90: en el celular, el editor de botones a un toque (es el mismo de Opciones) y al cerrar vuelve acá.
       ...(inputDevices().current === 'touch' ? [{ labelKey: 'pause.buttons', action: () => this.scene.start('Buttons', { returnTo: 'Pause' }) }] : []),
       { labelKey: 'pause.exit_to_map', action: () => this.exitToMap() },
+      // Steam pide poder salir desde un menú del juego: solo en la versión de escritorio.
+      ...(canQuitGame() ? [{ labelKey: 'pause.quit_game', action: () => quitGame() }] : []),
     ];
     this.selected = 0;
     this.texts = this.items.map((item, i) => {
