@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { FONT_FAMILY } from '../config/fonts';
 import { t } from '../i18n';
+import { LANG_NAMES } from '../i18n/lang';
 import { AudioManager } from '../systems/AudioManager';
 import { InputManager, inputDevices } from '../systems/InputManager';
 import { SaveManager, type SaveSettings } from '../systems/SaveManager';
+import { canToggleFullscreen, isFullscreen, toggleFullscreen } from '../systems/desktopShell';
 import { centerHitArea } from '../systems/hitArea';
+import { wantsTouch } from '../systems/touchMode';
 import { setupView, VIEW } from '../systems/View';
 
 // Opciones (GDD §8.6): volumen, idioma, modo asistido, sacudida, destellos, velocidad del texto y borrar partida.
@@ -36,13 +39,13 @@ export class OptionsScene extends Phaser.Scene {
     const { width, height } = VIEW;
     this.inputs = new InputManager(this);
     this.add.rectangle(0, 0, width, height, 0x1b1a2e).setOrigin(0);
-    this.add.text(width / 2, 24, t('options.title'), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#F2C14E' }).setOrigin(0.5);
+    this.add.text(width / 2, 24, t('options.title'), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#F2C14E', resolution: 2 }).setOrigin(0.5);
 
     this.rows = this.buildRows();
     const startY = 48;
     this.texts = this.rows.map((row, i) => {
       const text = this.add
-        .text(width / 2, startY + i * ROW_HEIGHT, '', { fontFamily: FONT_FAMILY, fontSize: '11px', color: '#F2EEE3' })
+        .text(width / 2, startY + i * ROW_HEIGHT, '', { fontFamily: FONT_FAMILY, fontSize: '11px', color: '#F2EEE3', resolution: 2 })
         .setOrigin(0.5);
       text.setInteractive();
       text.on('pointerdown', () => row.onChange(1));
@@ -98,9 +101,22 @@ export class OptionsScene extends Phaser.Scene {
       },
       {
         labelKey: 'options.lang',
-        valueText: () => s().lang.toUpperCase(),
+        valueText: () => LANG_NAMES[s().lang],
         onChange: () => this.setting('lang', ({ es: 'en', en: 'pt', pt: 'es' } as const)[s().lang]),
       },
+      // Steam pide poder cambiarla desde el juego; la app de escritorio la recuerda al volver a abrir.
+      ...(canToggleFullscreen()
+        ? [
+            {
+              labelKey: 'options.fullscreen',
+              valueText: () => t(isFullscreen() ? 'options.on' : 'options.off'),
+              onChange: () => {
+                toggleFullscreen();
+                AudioManager.play('uiConfirm');
+              },
+            },
+          ]
+        : []),
       {
         labelKey: 'options.assist',
         valueText: () => t(s().assist ? 'options.on' : 'options.off'),
@@ -111,11 +127,16 @@ export class OptionsScene extends Phaser.Scene {
         valueText: () => t(s().autoAttack ? 'options.on' : 'options.off'),
         onChange: () => this.setting('autoAttack', !s().autoAttack),
       },
-      {
-        labelKey: 'options.buttons',
-        valueText: () => '',
-        onChange: () => this.scene.start('Buttons', { optionsReturn: this.returnScene }),
-      },
+      // Mover los botones en pantalla solo tiene sentido si se ven (en la PC o la Steam Deck, desde el primer toque).
+      ...(wantsTouch()
+        ? [
+            {
+              labelKey: 'options.buttons',
+              valueText: () => '',
+              onChange: () => this.scene.start('Buttons', { optionsReturn: this.returnScene }),
+            },
+          ]
+        : []),
       {
         labelKey: 'options.shake',
         valueText: () => t(s().shake ? 'options.on' : 'options.off'),

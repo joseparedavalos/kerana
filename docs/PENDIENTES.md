@@ -253,17 +253,20 @@ La versión de escritorio está en `desktop/` (10 y 11 de diciembre): el build w
 
 Ya está: «Salir» en el título y en la pausa (solo en escritorio), el ícono (`npm run desktop-icon`) y la música en `CREDITS.md` (Gemini, Lyria).
 
+Pulido para Steam, primera tanda (11 de diciembre, rama `claude/pulido-steam`): pantalla completa en Opciones (en escritorio la cambia Electron), los botones táctiles solo en el celular o desde el primer toque (una PC o una Steam Deck táctil ya no arrancan con botones encima), la pausa sola al perder el foco (Alt+Tab, minimizar; no con `?debug=1`), créditos completos (música, efectos, tipografía, motor) sin la frase de prueba de la fuente, la licencia de Noto en `public/assets/fonts/OFL.txt`, los idiomas con su nombre («Español», «English», «Português»), el título con «Nueva partida» en vez de «Tocá la pantalla» con teclado o mando, y el nivel ya no se rompe sin WebGL (los brillos son opcionales).
+
 Lo que pide Steam y el juego todavía no tiene:
 
 - **La declaración de IA del cuestionario de contenido.** El arte de `raw/` salió de Grok y la música de Gemini: Steam pide describir lo que el jugador ve u oye generado con IA antes de la revisión. Conviene que Jose guarde los prompts y las fechas de la música.
 - **El tema del final** (hoy suena el del título).
 - Cápsulas, capturas y trailer.
 - Probar con un mando de verdad (pendiente 20) y en el Steam Deck.
+- **El overlay de Steam (Shift+Tab) no pausa todavía.** La pausa sola salta cuando la ventana pierde el foco, y el overlay no le saca el foco. Hace falta `steamworks.js` (el aviso `GameOverlayActivated`), lo mismo que para los logros.
 
 Encontrado al probar la versión de escritorio (11 de diciembre):
 
-- **Sin WebGL, el nivel no arranca.** Con Phaser en Canvas, `ChargeFx` (`src/entities/ChargeFx.ts`, constructor) lee `this.blade.filters!.internal` y los filtros no existen en Canvas: error y pantalla del nivel rota. La app de escritorio fuerza WebGL (por GPU o por software), pero la web en un navegador sin WebGL sigue fallando. Arreglo chico: que los filtros sean opcionales, o pedir WebGL en `src/main.ts`.
-- **El título dice «Tocá la pantalla» también con teclado.** En la PC (web y escritorio) convendría «Pulsá Enter» (`title.press_start` ya existe) cuando el último dispositivo no es táctil.
+- ~~Sin WebGL, el nivel no arranca.~~ Arreglado en el pulido para Steam: los brillos (`ChargeFx`, `Player`) son opcionales y en Canvas no se ven.
+- ~~El título dice «Tocá la pantalla» también con teclado.~~ Arreglado en el pulido para Steam: con teclado o mando dice «Nueva partida».
 
 Para después del lanzamiento, o si da el tiempo:
 

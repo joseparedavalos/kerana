@@ -14,3 +14,6 @@ export function langFromBrowser(language: string | undefined): Lang {
   if (v.startsWith('pt')) return 'pt';
   return 'en';
 }
+
+/** cada idioma con su propio nombre (no se traduce: así lo encuentra quien no entiende el idioma elegido). */
+export const LANG_NAMES: Record<Lang, string> = { es: 'Español', en: 'English', pt: 'Português' };
