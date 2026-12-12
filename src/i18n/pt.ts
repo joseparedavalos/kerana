@@ -202,6 +202,8 @@ export const pt = {
   'options.erase_confirm': 'Tem certeza? Aperte {key} de novo para confirmar',
   'options.erase_confirm_touch': 'Tem certeza? Toque de novo para confirmar',
   'options.back': 'Voltar',
+  'options.hint': '{change} mudar · {back} voltar',
+  'options.hint_touch': 'Toque numa opção para mudá-la',
   'buttons.title': 'Botões',
   'buttons.hint': 'Arraste para mover. + aumenta, − diminui.',
   'buttons.done': 'Pronto',

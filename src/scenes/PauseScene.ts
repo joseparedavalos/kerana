@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { FONT_FAMILY } from '../config/fonts';
 import { t } from '../i18n';
 import { AudioManager } from '../systems/AudioManager';
 import { EventBus, GameEvents } from '../systems/EventBus';
@@ -7,12 +6,17 @@ import { inputDevices, InputManager } from '../systems/InputManager';
 import { canQuitGame, quitGame } from '../systems/desktopShell';
 import { centerHitArea } from '../systems/hitArea';
 import { setupView, VIEW } from '../systems/View';
+import { addMenuHeading, addMenuPanel, MENU_COLORS, MenuMarker, menuText } from './menu/MenuLook';
+
+const PANEL_WIDTH = 220;
+const ITEM_GAP = 20;
 
 // Pausa (GDD §8.6): Continuar · (Volver a buscar chipas, S36) · Volver al último fuego (S39; antes «Reiniciar desde el fuego») · Opciones · (Botones, S90, solo en táctil) · Salir al mapa · (Salir del juego, solo en escritorio).
 export class PauseScene extends Phaser.Scene {
   private inputs!: InputManager;
   private items: { labelKey: string; action: () => void }[] = [];
   private texts: Phaser.GameObjects.Text[] = [];
+  private marker!: MenuMarker;
   private selected = 0;
 
   constructor() {
@@ -23,8 +27,8 @@ export class PauseScene extends Phaser.Scene {
     setupView(this);
     const { width, height } = VIEW;
     this.inputs = new InputManager(this);
-    this.add.rectangle(0, 0, width, height, 0x1b1a2e, 0.85).setOrigin(0);
-    this.add.text(width / 2, height / 2 - 70, t('pause.title'), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#F2C14E' }).setOrigin(0.5);
+    // El nivel queda visible detrás, oscurecido; encima, un panel como los de Opciones y Créditos.
+    this.add.rectangle(0, 0, width, height, MENU_COLORS.panel, 0.66).setOrigin(0).setDepth(-9);
 
     this.items = [
       { labelKey: 'pause.continue', action: () => this.resumeLevel() },
@@ -39,14 +43,18 @@ export class PauseScene extends Phaser.Scene {
       ...(canQuitGame() ? [{ labelKey: 'pause.quit_game', action: () => quitGame() }] : []),
     ];
     this.selected = 0;
+    const cx = width / 2;
+    const panelHeight = 44 + this.items.length * ITEM_GAP + 10;
+    const top = Math.round(height / 2 - panelHeight / 2);
+    addMenuPanel(this, cx, top + panelHeight / 2, PANEL_WIDTH, panelHeight, 0.78);
+    addMenuHeading(this, cx, top + 18, t('pause.title'));
     this.texts = this.items.map((item, i) => {
-      const text = this.add
-        .text(width / 2, height / 2 - 30 + i * 22, t(item.labelKey), { fontFamily: FONT_FAMILY, fontSize: '12px', color: '#F2EEE3' })
-        .setOrigin(0.5);
-      centerHitArea(text, 180, 24);
+      const text = menuText(this, cx, top + 50 + i * ITEM_GAP, t(item.labelKey)).setOrigin(0.5);
+      centerHitArea(text, PANEL_WIDTH - 20, ITEM_GAP);
       text.on('pointerdown', () => item.action());
       return text;
     });
+    this.marker = new MenuMarker(this);
     this.refresh();
   }
 
@@ -89,6 +97,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    this.texts.forEach((text, i) => text.setColor(i === this.selected ? '#F2C14E' : '#F2EEE3'));
+    this.texts.forEach((text, i) => text.setColor(i === this.selected ? MENU_COLORS.selected : MENU_COLORS.ink));
+    this.marker.mark(this.texts[this.selected] ?? null);
   }
 }

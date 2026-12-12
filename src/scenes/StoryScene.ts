@@ -16,6 +16,10 @@ import { paintStoryGround } from '../systems/storyPaint';
 import { paintStar } from './title/titlePaint';
 
 const HOLD_TO_SKIP_MS = 500;
+/** Pulido para Steam: fundido a negro entre diapositivas (cada mitad). */
+const SLIDE_FADE_MS = 220;
+/** Contorno del texto, como el menú de la portada. */
+const TEXT_STROKE = '#1a0c22';
 /** S134: el arte del prólogo (piso, pasto y la luz de la mano), en un atlas. */
 const STORY_ATLAS = 'story_art';
 /** Filas de pasto sobre la tierra del piso y alto de la tierra (unidades). */
@@ -59,6 +63,7 @@ export class StoryScene extends Phaser.Scene {
   private skip!: Phaser.GameObjects.Text;
 
   private skipReady = false;
+  private transitioning = false;
 
   constructor() {
     super('Story');
@@ -74,6 +79,7 @@ export class StoryScene extends Phaser.Scene {
     // La instancia se reusa (prólogo, llegada de Tau, final): el salto vuelve a esperar (S38).
     this.skipReady = false;
     this.touchAdvance = false;
+    this.transitioning = false;
   }
 
   /** Solo las imágenes de estas diapositivas. */
@@ -99,11 +105,14 @@ export class StoryScene extends Phaser.Scene {
         wordWrap: { width: width - 140 },
         align: 'center',
         lineSpacing: 6,
+        stroke: TEXT_STROKE,
+        strokeThickness: 3,
+        resolution: 2,
       })
       .setOrigin(0.5)
       .setDepth(2);
     this.hint = this.add
-      .text(width / 2, height - 12, '', { fontFamily: FONT_FAMILY, fontSize: '9px', color: '#CFE3F2' })
+      .text(width / 2, height - 12, '', { fontFamily: FONT_FAMILY, fontSize: '9px', color: '#CFE3F2', stroke: TEXT_STROKE, strokeThickness: 2, resolution: 2 })
       .setOrigin(0.5)
       .setDepth(2);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => SaveManager.persist());
@@ -112,7 +121,7 @@ export class StoryScene extends Phaser.Scene {
     });
     // Saltar siempre visible: en el celular no hay botón de pausa durante la historia.
     this.skip = this.add
-      .text(width - 12, 12, t('story.skip'), { fontFamily: FONT_FAMILY, fontSize: '11px', color: '#F2C14E' })
+      .text(width - 12, 12, t('story.skip'), { fontFamily: FONT_FAMILY, fontSize: '11px', color: '#F2C14E', stroke: TEXT_STROKE, strokeThickness: 2, resolution: 2 })
       .setOrigin(1, 0)
       .setDepth(3)
       .setInteractive({ useHandCursor: true });
@@ -123,6 +132,7 @@ export class StoryScene extends Phaser.Scene {
       this.skipReady = true;
     });
     this.advanceSlide();
+    this.cameras.main.fadeIn(SLIDE_FADE_MS * 2, 0, 0, 0);
   }
 
   override update(_time: number, delta: number): void {
@@ -141,6 +151,8 @@ export class StoryScene extends Phaser.Scene {
       this.holdMs = 0;
     }
 
+    if (this.transitioning) return;
+
     if (this.shownChars < this.fullText.length) {
       this.charTimerMs += delta;
       const chars = charsToShow(this.charTimerMs, SaveManager.current.settings.textSpeed);
@@ -151,7 +163,20 @@ export class StoryScene extends Phaser.Scene {
 
     // S63: en el celular se avanza tocando la pantalla (en el prólogo no hay botones en pantalla).
     this.hint.setText(inputDevices().current === 'touch' ? t('story.advance_hint_touch') : t('story.advance_hint', { key: this.inputs.label('attack') }));
-    if (advance) this.advanceSlide();
+    if (advance) this.fadeToNextSlide();
+  }
+
+  /** Fundido corto a negro, cambia la diapositiva y vuelve. La última sale con el fundido hacia la escena siguiente. */
+  private fadeToNextSlide(): void {
+    const camera = this.cameras.main;
+    this.transitioning = true;
+    this.hint.setText('');
+    camera.fadeOut(SLIDE_FADE_MS, 0, 0, 0);
+    camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.transitioning = false;
+      this.advanceSlide();
+      if (this.index < this.slides.length) camera.fadeIn(SLIDE_FADE_MS, 0, 0, 0);
+    });
   }
 
   private advanceSlide(): void {
@@ -195,12 +220,38 @@ export class StoryScene extends Phaser.Scene {
     // S134: el piso de noche en pixel art, con el borde de pasto y las matas que asoman (`storyPaint`).
     ensureStoryArt(this, width);
     parts.push(this.add.image(0, feet - 4 - STORY_GROUND_RISE, STORY_ATLAS, 'ground').setOrigin(0, 0).setDepth(0));
+    // Pulido para Steam: la creación del mundo (diapositiva 1) es solo la tierra bajo Eichu, todavía sin Kerana.
+    if (kind === 'land') return parts;
 
-    const keranaX = kind === 'taken' ? width * 0.58 : kind === 'wake' ? width * 0.42 : width * 0.3;
+    const keranaX = kind === 'taken' || kind === 'asleep' ? width * 0.58 : kind === 'wake' ? width * 0.42 : width * 0.3;
     // Las hojas de Kerana y de Tau miran a la derecha. En el rapto se miran.
     const keranaFacesRight = kind !== 'taken';
     const kerana = this.placeFigure(PLAYER_KEY, `${PLAYER_KEY}_idle`, keranaX, feet, keranaFacesRight);
     if (kerana) parts.push(kerana);
+
+    if (kind === 'asleep') {
+      // «Tau durmió a Kerana con un hechizo»: Kerana acostada y apagada, con el «Zzz» del nivel, y Tau de pie.
+      if (kerana) {
+        kerana.stop();
+        kerana.setOrigin(0.5, 0.5).setAngle(-90).setTint(0x8f96c4);
+        kerana.setY(feet - kerana.displayWidth * 0.3);
+        const zzz = this.add
+          .text(kerana.x + kerana.displayHeight * 0.3, kerana.y - kerana.displayWidth * 0.5, t('status.zzz'), {
+            fontFamily: FONT_FAMILY,
+            fontSize: '10px',
+            color: '#CFE3F2',
+            stroke: TEXT_STROKE,
+            strokeThickness: 2,
+            resolution: 2,
+          })
+          .setOrigin(0.5)
+          .setDepth(0);
+        this.tweens.add({ targets: zzz, y: zzz.y - 6, alpha: 0.4, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        parts.push(zzz);
+      }
+      const tau = this.placeFigure('tau_disguise', 'tau_disguise_idle', width * 0.38, feet, true, 1.08);
+      if (tau) parts.push(tau);
+    }
 
     if (kind === 'taken') {
       // El cuadro de Tau es más chico: sin este factor queda a la mitad de Kerana.

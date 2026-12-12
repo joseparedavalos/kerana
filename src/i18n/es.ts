@@ -209,6 +209,8 @@ export const es = {
   'options.erase_confirm': '¿Seguro? Pulsá {key} de nuevo para confirmar',
   'options.erase_confirm_touch': '¿Seguro? Tocá de nuevo para confirmar',
   'options.back': 'Volver',
+  'options.hint': '{change} cambiar · {back} volver',
+  'options.hint_touch': 'Tocá una opción para cambiarla',
   'buttons.title': 'Botones',
   'buttons.hint': 'Arrastrá para mover. + agranda, − achica.',
   'buttons.done': 'Listo',

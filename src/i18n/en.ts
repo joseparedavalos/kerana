@@ -210,6 +210,8 @@ export const en: Record<TextKey, string> = {
   'options.erase_confirm': 'Are you sure? Press {key} again to confirm',
   'options.erase_confirm_touch': 'Are you sure? Tap again to confirm',
   'options.back': 'Back',
+  'options.hint': '{change} change · {back} back',
+  'options.hint_touch': 'Tap an option to change it',
   'buttons.title': 'Buttons',
   'buttons.hint': 'Drag to move. + grows, − shrinks.',
   'buttons.done': 'Done',

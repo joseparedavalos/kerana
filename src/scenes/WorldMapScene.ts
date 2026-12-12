@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
-import { FONT_FAMILY } from '../config/fonts';
 import { WORLD_LEVELS } from '../data/levels';
 import { EICHU_MAP } from '../data/story';
 import type { LevelDef } from '../data/types';
 import { t } from '../i18n';
 import { GAMEPLAY } from '../config/gameplay';
 import { AudioManager } from '../systems/AudioManager';
-import { addEichu } from '../systems/Backdrops';
+import { addEichu, addNightSky } from '../systems/Backdrops';
 import { InputManager } from '../systems/InputManager';
 import { formatLevelTime, SaveManager } from '../systems/SaveManager';
 import { setupView, VIEW } from '../systems/View';
+import { addMenuHeading, addMenuPanel, ensureMenuAtlas, MENU_ATLAS, MENU_COLORS, menuText, STAR_FRAMES } from './menu/MenuLook';
 
 // Mapa del mundo (GDD §8.4): silueta del Paraguay en pixeles, sin departamentos.
 // Los nodos usan la latitud y longitud de la tabla. Asunción, Capiatá y Paraguarí
@@ -21,7 +21,7 @@ interface MapNode {
   x: number;
   y: number;
   dot: Phaser.GameObjects.Arc;
-  star?: Phaser.GameObjects.Text;
+  star?: Phaser.GameObjects.Image;
 }
 
 // Contorno simplificado del país (lon, lat). El río Paraguay, el Paraná y el Pilcomayo son el borde.
@@ -51,6 +51,15 @@ const PATH_DOT = 2;
 const PATH_ALPHA = 0.85;
 const PATH_ALPHA_BLOCKED = 0.35;
 const PATH_NODE_GAP = 9;
+/** Río Paraguay por dentro del país (lon, lat): separa el Chaco de la Región Oriental, de Bahía Negra a Asunción. */
+const RIVER: ReadonlyArray<readonly [number, number]> = [
+  [-57.937, -22.09], [-57.86, -22.9], [-57.83, -23.45], [-57.6, -24.05], [-57.55, -24.6], [-57.66, -25.28], [-57.634, -25.604],
+];
+/** Ancho del río (en grados de longitud, ya corregidos por la latitud). */
+const RIVER_HALF_WIDTH = 0.13;
+/** Panel de abajo con el nombre del lugar. */
+const PANEL_WIDTH = 300;
+const PANEL_HEIGHT = 62;
 /** Dos lugares más cerca que esto (fracción del alto del país) se abren en abanico. */
 const FAN_NEAR = 0.103;
 
@@ -64,6 +73,8 @@ export class WorldMapScene extends Phaser.Scene {
   private panelFeathers!: Phaser.GameObjects.Text;
   private panelBest!: Phaser.GameObjects.Text;
   private healed = false;
+  private halo?: Phaser.GameObjects.Arc;
+  private haloRing?: Phaser.GameObjects.Arc;
 
   constructor() {
     super('Map');
@@ -71,14 +82,16 @@ export class WorldMapScene extends Phaser.Scene {
 
   create(): void {
     setupView(this);
+    this.halo = undefined;
+    this.haloRing = undefined;
     AudioManager.music('map');
     const { width, height } = VIEW;
     this.inputs = new InputManager(this);
     // Con Tau sellado, la tierra guaraní sana y el mapa recupera sus colores (GDD §7).
     this.healed = SaveManager.current.freed.includes('tau');
-    if (this.healed) this.add.graphics().fillGradientStyle(0x1a3058, 0x1a3058, 0x1e4a32, 0x1e4a32, 1).fillRect(0, 0, width, height);
-    else this.add.rectangle(0, 0, width, height, 0x14132a).setOrigin(0);
-    this.add.text(width / 2, 16, t('map.title'), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#F2C14E' }).setOrigin(0.5).setDepth(5);
+    if (this.healed) this.add.graphics().fillGradientStyle(0x1a3058, 0x1a3058, 0x1e4a32, 0x1e4a32, 1).fillRect(0, 0, width, height).setDepth(-10);
+    else for (const part of addNightSky(this, width, height)) (part as unknown as Phaser.GameObjects.Components.Depth).setDepth(-10);
+    addMenuHeading(this, width / 2, 16, t('map.title')).setDepth(5);
 
     this.buildSky();
     this.paintLand();
@@ -88,10 +101,11 @@ export class WorldMapScene extends Phaser.Scene {
     this.selected = this.firstSelectableIndex();
     this.refreshNodeStyles();
 
-    this.panelName = this.add.text(width / 2, height - PANEL_NAME_Y, '', { fontFamily: FONT_FAMILY, fontSize: '13px', color: '#F2EEE3' }).setOrigin(0.5).setDepth(5);
-    this.panelSubtitle = this.add.text(width / 2, height - 30, '', { fontFamily: FONT_FAMILY, fontSize: '9px', color: '#CFE3F2' }).setOrigin(0.5).setDepth(5);
-    this.panelBest = this.add.text(width / 2, height - 44, '', { fontFamily: FONT_FAMILY, fontSize: '9px', color: '#CFE3F2' }).setOrigin(0.5).setDepth(5);
-    this.panelFeathers = this.add.text(width / 2, height - 16, '', { fontFamily: FONT_FAMILY, fontSize: '9px', color: '#F2C14E' }).setOrigin(0.5).setDepth(5);
+    addMenuPanel(this, width / 2, height - 4 - PANEL_HEIGHT / 2, PANEL_WIDTH, PANEL_HEIGHT, 0.72).setDepth(4);
+    this.panelName = menuText(this, width / 2, height - PANEL_NAME_Y, '', 13).setOrigin(0.5).setDepth(5);
+    this.panelSubtitle = menuText(this, width / 2, height - 30, '', 9, MENU_COLORS.muted).setOrigin(0.5).setDepth(5);
+    this.panelBest = menuText(this, width / 2, height - 44, '', 9, MENU_COLORS.muted).setOrigin(0.5).setDepth(5);
+    this.panelFeathers = menuText(this, width / 2, height - 16, '', 9, MENU_COLORS.selected).setOrigin(0.5).setDepth(5);
     this.updatePanel();
   }
 
@@ -144,6 +158,9 @@ export class WorldMapScene extends Phaser.Scene {
     const fill = this.healed ? 0x2c6a3e : 0x1c3c30;
     const dither = this.healed ? 0x3d8450 : 0x2a5644;
     const shore = this.healed ? 0x9ed48a : 0x6aa890;
+    const river = this.healed ? 0x5aa6d8 : 0x3a6f94;
+    const shadow = this.add.graphics().setDepth(-1);
+    shadow.fillStyle(0x05040e, 0.55);
     const x0 = Math.floor(ox / CELL) * CELL;
     const y0 = Math.floor(oy / CELL) * CELL;
     for (let py = y0; py < oy + drawH; py += CELL) {
@@ -163,10 +180,29 @@ export class WorldMapScene extends Phaser.Scene {
           if (!this.contains(lon2, lat2)) edge = true;
         }
         const speck = ((px / CELL + py / CELL) % 5) === 0;
-        g.fillStyle(edge ? shore : speck ? dither : fill);
-        g.fillRect(px, py, CELL - 1, CELL - 1);
+        // Celdas llenas (sin la grilla de antes) y una sombra corrida que despega el país del cielo.
+        shadow.fillRect(px + 2, py + 3, CELL, CELL);
+        g.fillStyle(edge ? shore : !edge && this.nearRiver(lon, lat) ? river : speck ? dither : fill);
+        g.fillRect(px, py, CELL, CELL);
       }
     }
+  }
+
+  /** ¿La celda cae sobre el río Paraguay? Distancia al tramo más cercano, en grados (longitud corregida). */
+  private nearRiver(lon: number, lat: number): boolean {
+    const xs = Math.cos((lat * Math.PI) / 180);
+    for (let i = 0; i < RIVER.length - 1; i++) {
+      const [ax, ay] = RIVER[i];
+      const [bx, by] = RIVER[i + 1];
+      const dx = (bx - ax) * xs;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      const k = Phaser.Math.Clamp((((lon - ax) * xs) * dx + (lat - ay) * dy) / len2, 0, 1);
+      const ex = (lon - ax) * xs - dx * k;
+      const ey = lat - ay - dy * k;
+      if (ex * ex + ey * ey < RIVER_HALF_WIDTH * RIVER_HALF_WIDTH) return true;
+    }
+    return false;
   }
 
   /** Proyección real y, si dos lugares caen encima, un abanico corto alrededor de ese punto. */
@@ -229,10 +265,10 @@ export class WorldMapScene extends Phaser.Scene {
 
   private buildNode(level: LevelDef, index: number): MapNode {
     const { x, y } = this.spots[index];
-    const dot = this.add.circle(x, y, 5).setStrokeStyle(1, 0xf2eee3).setDepth(3);
+    const dot = this.add.circle(x, y, 5).setStrokeStyle(1, 0x1a0c22).setDepth(3);
     dot.setInteractive(new Phaser.Geom.Circle(5, 5, 16), Phaser.Geom.Circle.Contains);
     dot.on('pointerdown', () => this.tapNode(index));
-    this.add.text(x, y + 9, String(level.order), { fontFamily: FONT_FAMILY, fontSize: '8px', color: '#F2EEE3' }).setOrigin(0.5, 0).setDepth(4);
+    menuText(this, x, y + 9, String(level.order), 8).setOrigin(0.5, 0).setDepth(4);
     return { level, x, y, dot };
   }
 
@@ -276,11 +312,31 @@ export class WorldMapScene extends Phaser.Scene {
     this.nodes.forEach((node, i) => {
       const state = this.nodeState(node.level);
       node.dot.setFillStyle(colors[state]);
-      node.dot.setScale(i === this.selected ? 1.6 : 1);
+      node.dot.setScale(i === this.selected ? 1.4 : 1);
       if (state === 'completed' && !node.star) {
-        node.star = this.add.text(node.x, node.y - 14, '★', { fontFamily: FONT_FAMILY, fontSize: '10px', color: '#F2C14E' }).setOrigin(0.5).setDepth(4);
+        // La estrellita de la portada en vez del «★» de la fuente (más nítida y del mismo estilo).
+        ensureMenuAtlas(this);
+        node.star = this.add.image(node.x, node.y - 13, MENU_ATLAS, STAR_FRAMES[0]).setDepth(4);
       }
     });
+    this.placeHalo();
+  }
+
+  /** Un halo dorado que respira detrás del lugar elegido. */
+  private placeHalo(): void {
+    const node = this.nodes[this.selected];
+    if (!this.halo) {
+      this.halo = this.add.circle(0, 0, 11, MENU_COLORS.gold, 0.22).setDepth(2.5);
+      this.haloRing = this.add.circle(0, 0, 10).setStrokeStyle(1, MENU_COLORS.gold, 0.8).setDepth(2.6);
+      this.tweens.add({ targets: [this.halo, this.haloRing], scale: 1.25, alpha: 0.45, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    const show = node != null && this.nodeState(node.level) !== 'blocked';
+    this.halo.setVisible(show);
+    this.haloRing?.setVisible(show);
+    if (show) {
+      this.halo.setPosition(node.x, node.y);
+      this.haloRing?.setPosition(node.x, node.y);
+    }
   }
 
   private updatePanel(): void {
