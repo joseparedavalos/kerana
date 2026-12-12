@@ -192,8 +192,9 @@ export class ChargeFx {
         .setTintMode(Phaser.TintModes.FILL)
         .setVisible(false);
       this.blade.enableFilters();
-      this.bladeGlow = this.blade.filters!.internal.addGlow(CFG.bladeGlowColor, CFG.bladeGlowStrength, 0, detail);
-      this.bladeGlow.setActive(false);
+      // Sin WebGL (Canvas) no hay filtros: la hoja se ve sin brillo y el resto sigue igual.
+      this.bladeGlow = this.blade.filters?.internal.addGlow(CFG.bladeGlowColor, CFG.bladeGlowStrength, 0, detail);
+      this.bladeGlow?.setActive(false);
     }
     // Aditiva: la hebra suma luz al fondo (normal, sobre el azul de la cueva, se leía como un trazo gris).
     this.strands = scene.add.graphics().setDepth(FX_DEPTH).setBlendMode(Phaser.BlendModes.ADD);

@@ -227,7 +227,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const cfg = GAMEPLAY.monai;
     if (!this.confusionGlow) {
       this.enableFilters();
-      this.confusionGlow = this.filters!.internal.addGlow(CONFUSION_COLORS[0], cfg.confusionGlowStrength, 0, this.detail);
+      // Sin WebGL (Canvas) no hay filtros: la confusión se ve sin brillo.
+      this.confusionGlow = this.filters?.internal.addGlow(CONFUSION_COLORS[0], cfg.confusionGlowStrength, 0, this.detail);
+      if (!this.confusionGlow) return;
     }
     this.confusionGlow.setActive(true);
     this.confusionGlow.color = CONFUSION_COLORS[Math.floor(this.scene.time.now / cfg.confusionGlowCycleMs) % CONFUSION_COLORS.length];
@@ -278,7 +280,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.luzArasyDurationMs = ms;
     if (!this.glow) {
       this.enableFilters();
-      this.glow = this.filters!.internal.addGlow(0xc8c8e6, 3, 0, this.detail);
+      this.glow = this.filters?.internal.addGlow(0xc8c8e6, 3, 0, this.detail);
     } else {
       this.glow.setActive(true);
     }

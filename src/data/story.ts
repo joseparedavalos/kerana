@@ -14,7 +14,7 @@ export interface StorySlide {
    * Figuras del prólogo, con los sprites ya cargados. `kerana`: ella sola bajo las estrellas.
    * `taken`: Tau disfrazado y Kerana. `wake`: Kerana con la luz en la mano.
    */
-  figures?: 'kerana' | 'taken' | 'wake';
+  figures?: 'land' | 'kerana' | 'taken' | 'asleep' | 'wake';
 }
 
 /** Centro del cúmulo en fracciones de la vista y su ancho (unidades). */
@@ -48,11 +48,11 @@ export const EICHU_MAP: EichuPlacement = { x: 0.5, y: 0.118, size: 46 };
 const PROLOGUE_EICHU: EichuPlacement = { x: 0.72, y: 0.2, size: 70 };
 
 export const PROLOGUE_SLIDES: StorySlide[] = [
-  { textKey: 'story.prologue.1', night: true, eichu: PROLOGUE_EICHU, figures: 'kerana', band: 'bottom' },
+  { textKey: 'story.prologue.1', night: true, eichu: PROLOGUE_EICHU, figures: 'land', band: 'bottom' },
   { textKey: 'story.prologue.2', night: true, eichu: PROLOGUE_EICHU, figures: 'kerana', band: 'bottom' },
   { textKey: 'story.prologue.3', night: true, figures: 'taken', band: 'bottom' },
   { textKey: 'story.prologue.4', night: true, figures: 'taken', band: 'bottom' },
-  { textKey: 'story.prologue.5', night: true, figures: 'taken', band: 'bottom' },
+  { textKey: 'story.prologue.5', night: true, figures: 'asleep', band: 'bottom' },
   { textKey: 'story.prologue.6', night: true, figures: 'wake', band: 'bottom' },
 ];
 
