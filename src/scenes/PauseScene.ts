@@ -8,7 +8,7 @@ import { centerHitArea } from '../systems/hitArea';
 import { setupView, VIEW } from '../systems/View';
 import { addMenuHeading, addMenuPanel, MENU_COLORS, MenuMarker, menuText } from './menu/MenuLook';
 
-const PANEL_WIDTH = 220;
+const PANEL_WIDTH = 260;
 const ITEM_GAP = 20;
 
 // Pausa (GDD §8.6): Continuar · (Volver a buscar chipas, S36) · Volver al último fuego (S39; antes «Reiniciar desde el fuego») · Opciones · (Botones, S90, solo en táctil) · Salir al mapa · (Salir del juego, solo en escritorio).
