@@ -642,8 +642,14 @@ export class LevelScene extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
     // S63: los carteles nombran el control del dispositivo en uso; si se pasa del teclado al mando o al táctil, cambian.
     const offDevice = inputDevices().onChange(() => this.relabelSigns());
+    // si la ventana pierde el foco (Alt+Tab, minimizar, cambiar de pestaña) el juego se pausa solo.
+    const onAway = (): void => this.pauseWhenAway();
+    this.game.events.on(Phaser.Core.Events.BLUR, onAway);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, onAway);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offDevice();
+      this.game.events.off(Phaser.Core.Events.BLUR, onAway);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, onAway);
       this.chargeSound.interrupt();
       AudioManager.duck(false);
       this.touchControls?.destroy();
@@ -729,6 +735,13 @@ export class LevelScene extends Phaser.Scene {
     this.updateLuzArasyHud();
     this.updateLevelExit();
     if (this.debugText) this.updateDebugText();
+  }
+
+  /** Pausa al perder el foco, salvo en diálogos y escenas (ahí el juego ya espera) y con ?debug=1 (el smoke abre varias pestañas). */
+  private pauseWhenAway(): void {
+    if (DEBUG.debug || !this.scene.isActive()) return;
+    if (this.dialogueBox.active || this.cutscene) return;
+    this.openPause();
   }
 
   private openPause(): void {

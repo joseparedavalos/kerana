@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
+import { wantsTouch } from './touchMode';
 import { addPadActions, controlLabel, DeviceTracker, padStyleFromId, type PadStyle } from './inputDevice';
 
 // Traduce teclas a acciones abstractas (GDD §3.2). El jugador nunca lee teclas directas.
@@ -27,13 +28,6 @@ const KEY_LABELS: Record<string, string> = {
   ESC: 'Esc',
   SHIFT: 'Shift',
 };
-
-function wantsTouch(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (new URLSearchParams(window.location.search).get('touch') === '1') return true;
-  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  return coarse || navigator.maxTouchPoints > 0;
-}
 
 /** Nombre de la primera tecla de una acción. */
 function keyLabel(action: Action): string {

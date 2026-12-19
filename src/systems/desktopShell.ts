@@ -22,3 +22,30 @@ export function canQuitGame(): boolean {
 export function quitGame(): void {
   desktopBridge()?.quit();
 }
+
+/**
+ * pantalla completa desde Opciones. En la app de escritorio la cambia Electron (y la recuerda); en el navegador,
+ * la API de pantalla completa de la página. Devuelve false si no hay cómo (Safari del iPhone, por ejemplo).
+ */
+export function canToggleFullscreen(): boolean {
+  if (desktopBridge()) return true;
+  return typeof document !== 'undefined' && document.fullscreenEnabled === true;
+}
+
+/** Si el juego ocupa la pantalla entera. En escritorio, la ventana del tamaño de la pantalla. */
+export function isFullscreen(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (document.fullscreenElement) return true;
+  if (!desktopBridge()) return false;
+  return window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height;
+}
+
+export function toggleFullscreen(): void {
+  const bridge = desktopBridge();
+  if (bridge) {
+    bridge.toggleFullscreen();
+    return;
+  }
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+}

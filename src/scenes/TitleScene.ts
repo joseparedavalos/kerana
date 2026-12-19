@@ -6,7 +6,7 @@ import { PROLOGUE_SLIDES } from '../data/story';
 import { t } from '../i18n';
 import { AudioManager } from '../systems/AudioManager';
 import { addNightSky } from '../systems/Backdrops';
-import { InputManager, type Action } from '../systems/InputManager';
+import { InputManager, inputDevices, type Action } from '../systems/InputManager';
 import { SaveManager } from '../systems/SaveManager';
 import { centerHitArea } from '../systems/hitArea';
 import { canQuitGame, quitGame } from '../systems/desktopShell';
@@ -33,7 +33,7 @@ export class TitleScene extends Phaser.Scene {
   private creditText!: Phaser.GameObjects.Text;
   /** «Salir», solo en la versión de escritorio. */
   private quitText: Phaser.GameObjects.Text | null = null;
-  /** Lo que marca la opción 'start': «Continuar» con partida o «Tocá la pantalla» sin ella. */
+  /** Lo que marca la opción 'start': «Continuar» con partida o, sin ella, «Nueva partida» («Tocá la pantalla» en táctil). */
   private startText!: Phaser.GameObjects.Text;
   private hint: Phaser.GameObjects.Text | null = null;
   private menuTexts: Phaser.GameObjects.Text[] = [];
@@ -74,7 +74,7 @@ export class TitleScene extends Phaser.Scene {
       this.startText = this.sideLink(cx - MENU.columnGap, row1, 'title.continue', () => this.continueGame());
       this.sideLink(cx + MENU.columnGap, row1, 'title.new_game', () => this.newGame());
     } else {
-      this.hint = this.menuText(cx, row1, t('title.tap'), MENU.selected);
+      this.hint = this.menuText(cx, row1, this.hintLabel(), MENU.selected);
       this.startText = this.hint;
     }
     if (canQuitGame()) {
@@ -195,8 +195,17 @@ export class TitleScene extends Phaser.Scene {
     this.scene.start('Map');
   }
 
+  /** «Tocá la pantalla» solo en táctil; con teclado o mando, «Nueva partida». */
+  private hintLabel(): string {
+    return inputDevices().current === 'touch' ? t('title.tap') : t('title.new_game');
+  }
+
   private refresh(): void {
     const choice = this.choices[this.selected];
+    if (this.hint) {
+      const label = this.hintLabel();
+      if (this.hint.text !== label) this.hint.setText(label);
+    }
     this.optionText.setColor(choice === 'options' ? MENU.selected : MENU.color);
     this.creditText.setColor(choice === 'credits' ? MENU.selected : MENU.color);
     this.quitText?.setColor(choice === 'quit' ? MENU.selected : MENU.color);

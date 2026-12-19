@@ -1,23 +1,33 @@
 import Phaser from 'phaser';
-import { FONT_FAMILY } from '../config/fonts';
 import { t } from '../i18n';
+import { LANG_NAMES } from '../i18n/lang';
 import { AudioManager } from '../systems/AudioManager';
 import { InputManager, inputDevices } from '../systems/InputManager';
 import { SaveManager, type SaveSettings } from '../systems/SaveManager';
-import { centerHitArea } from '../systems/hitArea';
+import { canToggleFullscreen, isFullscreen, toggleFullscreen } from '../systems/desktopShell';
+import { wantsTouch } from '../systems/touchMode';
 import { setupView, VIEW } from '../systems/View';
+import { addMenuBackdrop, addMenuHeading, addMenuPanel, MENU_COLORS, MenuMarker, menuText, queueMenuSky } from './menu/MenuLook';
 
 // Opciones (GDD §8.6): volumen, idioma, modo asistido, sacudida, destellos, velocidad del texto y borrar partida.
 type Row = { labelKey: string; valueText: () => string; onChange: (dir: 1 | -1) => void };
 
-const ROW_HEIGHT = 20;
+const ROW_HEIGHT = 18;
+const PANEL_WIDTH = 360;
+const PANEL_TOP = 52;
+const PANEL_PAD = 9;
+/** Margen del rótulo y del valor dentro del panel (la estrellita va a la izquierda del rótulo). */
+const ROW_INSET = 30;
 const ERASE_CONFIRM_WINDOW_MS = 3000;
 
 export class OptionsScene extends Phaser.Scene {
   private inputs!: InputManager;
   private returnScene = 'Title';
   private rows: Row[] = [];
-  private texts: Phaser.GameObjects.Text[] = [];
+  private labels: Phaser.GameObjects.Text[] = [];
+  private values: Phaser.GameObjects.Text[] = [];
+  private hint!: Phaser.GameObjects.Text;
+  private marker!: MenuMarker;
   private selected = 0;
   private eraseArmedUntil = 0;
 
@@ -31,23 +41,40 @@ export class OptionsScene extends Phaser.Scene {
     this.eraseArmedUntil = 0;
   }
 
+  preload(): void {
+    queueMenuSky(this);
+  }
+
   create(): void {
     setupView(this);
     const { width, height } = VIEW;
+    const cx = width / 2;
     this.inputs = new InputManager(this);
-    this.add.rectangle(0, 0, width, height, 0x1b1a2e).setOrigin(0);
-    this.add.text(width / 2, 24, t('options.title'), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#F2C14E' }).setOrigin(0.5);
+    addMenuBackdrop(this);
+    addMenuHeading(this, cx, 26, t('options.title'));
 
     this.rows = this.buildRows();
-    const startY = 48;
-    this.texts = this.rows.map((row, i) => {
-      const text = this.add
-        .text(width / 2, startY + i * ROW_HEIGHT, '', { fontFamily: FONT_FAMILY, fontSize: '11px', color: '#F2EEE3' })
-        .setOrigin(0.5);
-      text.setInteractive();
-      text.on('pointerdown', () => row.onChange(1));
-      return text;
+    const panelHeight = this.rows.length * ROW_HEIGHT + PANEL_PAD * 2;
+    addMenuPanel(this, cx, PANEL_TOP + panelHeight / 2, PANEL_WIDTH, panelHeight);
+    const left = cx - PANEL_WIDTH / 2 + ROW_INSET;
+    const right = cx + PANEL_WIDTH / 2 - ROW_INSET + 8;
+    this.labels = [];
+    this.values = [];
+    this.rows.forEach((row, i) => {
+      const y = PANEL_TOP + PANEL_PAD + ROW_HEIGHT / 2 + i * ROW_HEIGHT;
+      this.labels.push(menuText(this, left, y, '', 11).setOrigin(0, 0.5));
+      this.values.push(menuText(this, right, y, '', 11).setOrigin(1, 0.5));
+      // Toda la fila se toca, no solo las letras.
+      this.add
+        .zone(cx, y, PANEL_WIDTH - 8, ROW_HEIGHT)
+        .setInteractive()
+        .on('pointerdown', () => {
+          this.selected = i;
+          row.onChange(1);
+        });
     });
+    this.hint = menuText(this, cx, height - 16, '', 9, MENU_COLORS.muted).setOrigin(0.5);
+    this.marker = new MenuMarker(this);
     this.refresh();
   }
 
@@ -98,9 +125,22 @@ export class OptionsScene extends Phaser.Scene {
       },
       {
         labelKey: 'options.lang',
-        valueText: () => s().lang.toUpperCase(),
+        valueText: () => LANG_NAMES[s().lang],
         onChange: () => this.setting('lang', ({ es: 'en', en: 'pt', pt: 'es' } as const)[s().lang]),
       },
+      // Steam pide poder cambiarla desde el juego; la app de escritorio la recuerda al volver a abrir.
+      ...(canToggleFullscreen()
+        ? [
+            {
+              labelKey: 'options.fullscreen',
+              valueText: () => t(isFullscreen() ? 'options.on' : 'options.off'),
+              onChange: () => {
+                toggleFullscreen();
+                AudioManager.play('uiConfirm');
+              },
+            },
+          ]
+        : []),
       {
         labelKey: 'options.assist',
         valueText: () => t(s().assist ? 'options.on' : 'options.off'),
@@ -111,11 +151,16 @@ export class OptionsScene extends Phaser.Scene {
         valueText: () => t(s().autoAttack ? 'options.on' : 'options.off'),
         onChange: () => this.setting('autoAttack', !s().autoAttack),
       },
-      {
-        labelKey: 'options.buttons',
-        valueText: () => '',
-        onChange: () => this.scene.start('Buttons', { optionsReturn: this.returnScene }),
-      },
+      // Mover los botones en pantalla solo tiene sentido si se ven (en la PC o la Steam Deck, desde el primer toque).
+      ...(wantsTouch()
+        ? [
+            {
+              labelKey: 'options.buttons',
+              valueText: () => '',
+              onChange: () => this.scene.start('Buttons', { optionsReturn: this.returnScene }),
+            },
+          ]
+        : []),
       {
         labelKey: 'options.shake',
         valueText: () => t(s().shake ? 'options.on' : 'options.off'),
@@ -133,10 +178,7 @@ export class OptionsScene extends Phaser.Scene {
       },
       {
         labelKey: 'options.erase_save',
-        valueText: () => {
-          if (this.eraseArmedUntil <= 0) return '';
-          return inputDevices().current === 'touch' ? t('options.erase_confirm_touch') : t('options.erase_confirm', { key: this.inputs.label('confirm') });
-        },
+        valueText: () => '',
         onChange: () => this.onEraseChange(),
       },
       { labelKey: 'options.back', valueText: () => '', onChange: () => this.scene.start(this.returnScene) },
@@ -155,14 +197,20 @@ export class OptionsScene extends Phaser.Scene {
 
   private refresh(): void {
     this.rows.forEach((row, i) => {
-      const label = t(row.labelKey);
-      const value = row.valueText();
-      const line = value ? `${label}: ${value}` : label;
-      const text = this.texts[i];
-      text.setText(i === this.selected ? `> ${line}` : line);
-      text.setColor(i === this.selected ? '#F2C14E' : '#F2EEE3');
-      // El texto cambia de ancho (valor, «> »): la zona de clic lo sigue.
-      centerHitArea(text, 280, 22);
+      const on = i === this.selected;
+      const color = on ? MENU_COLORS.selected : MENU_COLORS.ink;
+      this.labels[i].setText(t(row.labelKey)).setColor(color);
+      this.values[i].setText(row.valueText()).setColor(on ? MENU_COLORS.selected : MENU_COLORS.muted);
     });
+    this.marker.mark(this.labels[this.selected] ?? null);
+    this.hint.setText(this.hintText());
+  }
+
+  /** Abajo: cómo se usa la pantalla, o el aviso de borrar partida mientras espera la confirmación. */
+  private hintText(): string {
+    const touch = inputDevices().current === 'touch';
+    if (this.eraseArmedUntil > 0) return touch ? t('options.erase_confirm_touch') : t('options.erase_confirm', { key: this.inputs.label('confirm') });
+    if (touch) return t('options.hint_touch');
+    return t('options.hint', { change: `${this.inputs.label('left')} ${this.inputs.label('right')}`, back: this.inputs.label('pause') });
   }
 }

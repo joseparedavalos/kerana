@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canQuitGame, desktopBridge, quitGame } from '../src/systems/desktopShell';
+import { canQuitGame, canToggleFullscreen, desktopBridge, isFullscreen, quitGame, toggleFullscreen } from '../src/systems/desktopShell';
 
 // «Salir» existe solo en la versión de escritorio (Steam), nunca en la web ni en el celular.
 describe('desktopShell', () => {
@@ -25,5 +25,27 @@ describe('desktopShell', () => {
   it('un puente incompleto no cuenta', () => {
     vi.stubGlobal('window', { keranaDesktop: { platform: 'linux' } });
     expect(canQuitGame()).toBe(false);
+  });
+
+  it('pantalla completa: en escritorio la cambia Electron', () => {
+    const toggle = vi.fn();
+    vi.stubGlobal('window', { keranaDesktop: { platform: 'win32', quit: vi.fn(), toggleFullscreen: toggle }, innerWidth: 1920, innerHeight: 1080, screen: { width: 1920, height: 1080 } });
+    vi.stubGlobal('document', { fullscreenElement: null, fullscreenEnabled: false });
+    expect(canToggleFullscreen()).toBe(true);
+    expect(isFullscreen()).toBe(true);
+    toggleFullscreen();
+    expect(toggle).toHaveBeenCalledOnce();
+  });
+
+  it('pantalla completa: en el navegador usa la API de la página, y sin ella no se ofrece', () => {
+    const request = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720, screen: { width: 1920, height: 1080 } });
+    vi.stubGlobal('document', { fullscreenElement: null, fullscreenEnabled: true, documentElement: { requestFullscreen: request } });
+    expect(canToggleFullscreen()).toBe(true);
+    expect(isFullscreen()).toBe(false);
+    toggleFullscreen();
+    expect(request).toHaveBeenCalledOnce();
+    vi.stubGlobal('document', { fullscreenElement: null, fullscreenEnabled: false });
+    expect(canToggleFullscreen()).toBe(false);
   });
 });

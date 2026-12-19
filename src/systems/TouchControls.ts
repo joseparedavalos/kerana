@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import type { Action, InputManager } from './InputManager';
+import { inputDevices, type Action, type InputManager } from './InputManager';
 import { rotatePromptShown } from './mobileShell';
 import { SaveManager } from './SaveManager';
+import { noteRealTouch, wantsTouch } from './touchMode';
 import {
   inMoveZone,
   moveArrowOffset,
@@ -77,6 +78,14 @@ export class TouchControls {
   private readonly onNative: (event: TouchEvent) => void;
   private readonly onFrame: () => void;
   private hidden = false;
+  private enabled = false;
+  // En una PC o Steam Deck con pantalla táctil los botones aparecen recién con el primer toque.
+  private readonly onFirstTouch = (): void => {
+    window.removeEventListener('touchstart', this.onFirstTouch, true);
+    noteRealTouch();
+    inputDevices().use('touch');
+    this.enable();
+  };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -110,9 +119,16 @@ export class TouchControls {
       }
       this.apply(points);
     };
-    if (!wantsTouch()) return;
+    if (wantsTouch()) this.enable();
+    else window.addEventListener('touchstart', this.onFirstTouch, { passive: true, capture: true });
+  }
+
+  private enable(): void {
+    if (this.enabled) return;
+    this.enabled = true;
     this.scene.input.addPointer(5);
     this.createButtons();
+    if (this.hidden) this.setHidden(true);
     window.addEventListener('touchstart', this.onNative, { passive: false, capture: true });
     window.addEventListener('touchmove', this.onNative, { passive: false, capture: true });
     window.addEventListener('touchend', this.onNative, { passive: false, capture: true });
@@ -253,6 +269,7 @@ export class TouchControls {
   }
 
   destroy(): void {
+    window.removeEventListener('touchstart', this.onFirstTouch, true);
     window.removeEventListener('touchstart', this.onNative, true);
     window.removeEventListener('touchmove', this.onNative, true);
     window.removeEventListener('touchend', this.onNative, true);
@@ -338,11 +355,4 @@ function drawIcon(g: Phaser.GameObjects.Graphics, x: number, y: number, icon: To
   }
   g.fillRoundedRect(x - 6 * s, y - 7 * s, 4 * s, 14 * s, 1 * s);
   g.fillRoundedRect(x + 2 * s, y - 7 * s, 4 * s, 14 * s, 1 * s);
-}
-
-function wantsTouch(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (new URLSearchParams(window.location.search).get('touch') === '1') return true;
-  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  return coarse || navigator.maxTouchPoints > 0;
 }
